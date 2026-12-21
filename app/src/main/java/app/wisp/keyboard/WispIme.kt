@@ -91,6 +91,7 @@ class WispIme : InputMethodService() {
 
     override fun onDestroy() {
         getSystemService(android.content.ClipboardManager::class.java).removePrimaryClipChangedListener(clipListener)
+        main.removeCallbacks(clipRetry)
         main.removeCallbacks(clipSave); clipHistory.save(clipFile)
         engine?.close(); engine = null
         gestureEngine?.close(); gestureEngine = null
@@ -753,6 +754,21 @@ class WispIme : InputMethodService() {
 
     private var lastClipAt = 0L
     private var clipProblem: String? = null
+    private var clipRetriesLeft = 0
+    private val clipRetry = object : Runnable {
+        override fun run() {
+            onClipChanged()
+            clipPanel?.let { it.problem = clipProblem; it.refresh() }
+            if (clipRetriesLeft > 0) { clipRetriesLeft--; main.postDelayed(this, 300L) }
+        }
+    }
+
+    /** Some phones only let the keyboard read the clipboard once its window is really up; try again a few times after opening. */
+    private fun retryClipRead(times: Int = 4) {
+        clipRetriesLeft = times
+        main.removeCallbacks(clipRetry)
+        main.postDelayed(clipRetry, 120L)
+    }
 
     /**
      * Records what is on the clipboard. Called when the system says it changed, and again whenever the keyboard or the clipboard panel opens,
@@ -763,11 +779,11 @@ class WispIme : InputMethodService() {
             getSystemService(android.content.ClipboardManager::class.java).primaryClip.also { clipProblem = null }
         } catch (e: Exception) { clipProblem = "Android refused: ${e.javaClass.simpleName}. Make sure Wisp is the active keyboard."; null }
         if (incognito) clipProblem = "Incognito is on, so copies are not kept. Turn it off with the mask in the toolbar."
-        else if (clip == null && clipProblem == null && lastClipAt == 0L) clipProblem = "The phone returned an empty clipboard. Some phones hide it from keyboards."
+        else if (clip == null && clipProblem == null) clipProblem = "The phone returned an empty clipboard. Some phones hide it from keyboards."
         clipPanel?.let { it.problem = clipProblem; it.refresh() }
         if (clip == null || clip.itemCount == 0) return
         val at = clip.description.timestamp
-        if (at != 0L && at <= lastClipAt) return
+        if (at != 0L && at == lastClipAt) return
         if (at != 0L) lastClipAt = at
         val sensitive = clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
         val noStore = field.kind == FieldKind.PASSWORD || incognito
@@ -808,10 +824,18 @@ class WispIme : InputMethodService() {
             override fun onBack() = setMode(Mode.LETTERS)
             override fun onHistoryToggled(on: Boolean) { WispSettings.get(this@WispIme).putBoolean("clipboard_history", on); saveClipSoon() }
             override fun onChanged() = saveClipSoon()
+            override fun onPasteSystem(): Boolean {
+                val ic = currentInputConnection
+                val ok = ic != null && (ic.performContextMenuAction(android.R.id.paste) || ic.performContextMenuAction(android.R.id.pasteAsPlainText))
+                if (!ok) android.widget.Toast.makeText(this@WispIme, "This field does not support pasting", android.widget.Toast.LENGTH_SHORT).show()
+                else setMode(Mode.LETTERS)
+                return ok
+            }
         }
         stack.addView(panel, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         panel.problem = clipProblem; panel.refresh()
         clipPanel = panel
+        if (!incognito && (clipProblem != null || clipHistory.items().isEmpty())) retryClipRead()
     }
 
     /** The panel's views are removed when it closes, so a closed panel costs nothing. */
@@ -861,6 +885,7 @@ class WispIme : InputMethodService() {
         keys?.soundOff = f.kind == FieldKind.PASSWORD
         onClipChanged()
         offerPaste()
+        if (!incognito && (clipProblem != null || clipHistory.items().isEmpty())) retryClipRead()
         engine?.refreshSources(); gestureEngine?.refreshSources()
         updateLearning()
         keys?.gesturesEnabled = style.glide && f.kind in listOf(FieldKind.TEXT, FieldKind.URL, FieldKind.EMAIL)      // not only in "suggestion" fields: search boxes and address bars swipe too
@@ -870,6 +895,12 @@ class WispIme : InputMethodService() {
         controller.onFieldStarted(restarting)
         if (!restarting) scheduleAdopt()
         keys?.shifted = mode == Mode.LETTERS && controller.shift != Shift.OFF; keys?.capsLock = mode == Mode.LETTERS && controller.shift == Shift.CAPS
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        onClipChanged()
+        clipPanel?.let { it.problem = clipProblem; it.refresh() }
     }
 
     override fun onFinishInput() {

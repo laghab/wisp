@@ -24,6 +24,8 @@ class ClipboardPanelView(context: Context, private val history: ClipboardHistory
         /** The history switch changed to [on]. */
         fun onHistoryToggled(on: Boolean)
         fun onChanged()
+        /** Paste whatever the phone's own clipboard holds through the focused field, for phones that hide the clipboard from keyboards. */
+        fun onPasteSystem(): Boolean
     }
 
     var listener: Listener? = null
@@ -50,7 +52,7 @@ class ClipboardPanelView(context: Context, private val history: ClipboardHistory
 
     private val chips = listOf(ClipFilter.ALL to "All", ClipFilter.PINNED to "Pinned", ClipFilter.LINKS to "Links", ClipFilter.CODES to "Codes", ClipFilter.IMAGES to "Images")
     private val chipRects = ArrayList<RectF>()
-    private val historyRect = RectF(); private val backRect = RectF()
+    private val historyRect = RectF(); private val backRect = RectF(); private val systemPasteRect = RectF()
     private val cardRects = ArrayList<RectF>()
     private val menuRects = ArrayList<Pair<RectF, String>>()
 
@@ -112,7 +114,7 @@ class ClipboardPanelView(context: Context, private val history: ClipboardHistory
         }
         // Body
         c.save(); c.clipRect(0f, gridTop, width.toFloat(), height - footerH)
-        cardRects.clear(); menuRects.clear()
+        cardRects.clear(); menuRects.clear(); systemPasteRect.setEmpty()
         if (!history.enabled) empty(c, "History is off", "Copied text is not kept. Turn it on to see recent copies here.")
         else if (items.isEmpty() && problem != null) empty(c, "Can't read the clipboard", problem!!)
         else if (items.isEmpty()) empty(c, "Nothing here yet", "Things you copy appear here for an hour. Pin the ones you reuse.")
@@ -139,8 +141,29 @@ class ClipboardPanelView(context: Context, private val history: ClipboardHistory
     private fun text(t: Theme) { /* paints take their colours where they draw */ }
 
     private fun empty(c: Canvas, head: String, sub: String) {
-        title.color = theme.fg; c.drawText(head, width / 2f - title.measureText(head) / 2f, gridTop + 70f * d, title)
-        tag.color = theme.stripFg; c.drawText(sub, width / 2f - tag.measureText(sub) / 2f, gridTop + 94f * d, tag)
+        title.color = theme.fg; c.drawText(head, width / 2f - title.measureText(head) / 2f, gridTop + 28f * d, title)
+        tag.color = theme.stripFg
+        val maxW = (width - 40f * d).coerceAtLeast(100f * d)
+        var y = gridTop + 50f * d
+        var rest = sub.trim()
+        var lines = 0
+        while (rest.isNotEmpty() && lines < 2) {
+            val n = tag.breakText(rest, true, maxW, null).coerceAtLeast(1)
+            var cut = n
+            if (n < rest.length) { val sp = rest.lastIndexOf(' ', n); if (sp > n / 2) cut = sp }
+            val seg = rest.substring(0, cut).trim()
+            c.drawText(seg, width / 2f - tag.measureText(seg) / 2f, y, tag)
+            rest = rest.substring(cut).trimStart()
+            y += tag.fontSpacing
+            lines++
+        }
+        val pasteLabel = "Paste from phone clipboard"
+        val w = label.measureText(pasteLabel) + 32f * d
+        val btnTop = (y + 2f * d).coerceAtMost(height - footerH - 40f * d)
+        systemPasteRect.set(width / 2f - w / 2f, btnTop, width / 2f + w / 2f, btnTop + 34f * d)
+        fill.color = accent(); c.drawRoundRect(systemPasteRect, 17f * d, 17f * d, fill)
+        label.color = theme.accentFg
+        c.drawText(pasteLabel, systemPasteRect.centerX() - label.measureText(pasteLabel) / 2f, systemPasteRect.centerY() - (label.fontMetrics.ascent + label.fontMetrics.descent) / 2f, label)
     }
 
     private fun card(c: Canvas, r: RectF, it: ClipItem) {
@@ -234,6 +257,7 @@ class ClipboardPanelView(context: Context, private val history: ClipboardHistory
         if (backRect.contains(x, y)) { listener?.onBack(); return }
         if (historyRect.contains(x, y)) { history.enabled = !history.enabled; listener?.onHistoryToggled(history.enabled); refresh(); return }
         chipRects.indexOfFirst { it.contains(x, y) }.takeIf { it >= 0 }?.let { filter = chips[it].first; scroll = 0f; refresh(); return }
+        if (!systemPasteRect.isEmpty && systemPasteRect.contains(x, y)) { listener?.onPasteSystem(); return }
         val i = cardAt(x, y)
         if (i >= 0) listener?.onInsert(items[i])
     }
