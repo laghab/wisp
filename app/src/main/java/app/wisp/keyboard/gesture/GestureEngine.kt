@@ -51,7 +51,7 @@ class GestureEngine(
     /** A swipe whose best word fits the path this well is typed even when another word is nearly as good (measured: real swipes 0.03 to 0.1, nonsense 0.2 to 0.4); worse than this, the strip offers choices first but the best word is still typed while its fit stays under [absurdFit]. */
     @Volatile var plausibleFit = 0.25f
     /** A swipe that fits no word this well (a line across unrelated keys, like q-x-z-v) types nothing; the strip offers the letters it crossed and the best words. */
-    @Volatile var absurdFit = 0.60f
+    @Volatile var absurdFit = 0.42f
 
     private var importedStamp = 0L
 

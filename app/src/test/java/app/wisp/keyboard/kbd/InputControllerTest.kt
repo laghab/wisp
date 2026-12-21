@@ -570,6 +570,18 @@ class InputControllerTest {
         assertEquals("see the", e.shown)
     }
 
+    @Test fun cursorSlideAndQuietWindowRescheduleWordAdoption() {
+        val e = FakeEditor(); e.committed.append("helo"); val c = controller(e, FakeSuggester())
+        var adoptRequests = 0; c.onAdoptLater = { adoptRequests++ }
+        c.onCursorSteps(-1)
+        assertEquals(1, adoptRequests)
+        assertFalse(c.adoptWordAtCursor())
+        assertEquals(2, adoptRequests)
+        now += 300
+        assertTrue(c.adoptWordAtCursor())
+        assertTrue(c.isComposing)
+    }
+
     // ---- what comes next
 
     @Test fun afterAWordAndASpaceTheStripOffersTheNextWordAndATapTypesIt() {

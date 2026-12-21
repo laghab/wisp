@@ -119,7 +119,8 @@ class InputController(private val editor: Editor, private val clock: () -> Long 
      */
     fun adoptWordAtCursor(): Boolean {
         if (predictions.isNotEmpty() && !predictionsFit()) dropPredictions()      // the cursor went somewhere else
-        if (!suggestionsEnabled || composer.isNotEmpty || editing > 0 || dictation != null || clock() - lastEditAt < ADOPT_QUIET_MS) return false
+        if (!suggestionsEnabled || composer.isNotEmpty || editing > 0 || dictation != null) return false
+        if (clock() - lastEditAt < ADOPT_QUIET_MS) { onAdoptLater?.invoke(); return false }
         return adopt()
     }
 
@@ -237,6 +238,7 @@ class InputController(private val editor: Editor, private val clock: () -> Long 
         clearGesture(); forgetRejection()
         endWord(null, allowCorrection = false)
         editor.moveCursor(steps)
+        onAdoptLater?.invoke()
     }
 
     fun selectAll() = edit { endWord(null, false); editor.selectAll() }

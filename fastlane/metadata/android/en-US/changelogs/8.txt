@@ -1,0 +1,1 @@
+Wisp 1.0.6: scrolling the cursor onto a typo with the space bar now reliably brings up word suggestions, unsure swipes are stricter so nonsense paths insert nothing, and composing bounds guard against invalid editor selections.

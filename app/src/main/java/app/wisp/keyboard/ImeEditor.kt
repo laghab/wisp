@@ -28,7 +28,10 @@ class ImeEditor(private val ime: InputMethodService) : Editor {
     override fun markComposing(before: Int, after: Int): Boolean {
         val c = ic ?: return false
         val et = c.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = 0 }, 0)
-        if (et != null) { val at = maxOf(et.selectionStart, et.selectionEnd) + et.startOffset; return c.setComposingRegion(at - before, at + after) }
+        if (et != null && et.selectionStart >= 0 && et.selectionEnd >= 0) {
+            val at = maxOf(et.selectionStart, et.selectionEnd) + et.startOffset
+            if (at >= before) return c.setComposingRegion(at - before, at + after)
+        }
         if (after > 0) return false                                      // an app that will not say where the cursor is: only a word that ends at the cursor can be taken
         val word = c.getTextBeforeCursor(before, 0) ?: return false
         c.deleteSurroundingText(before, 0); c.setComposingText(word, 1)   // put the word back as composing text
