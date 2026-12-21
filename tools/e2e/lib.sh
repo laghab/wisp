@@ -42,16 +42,33 @@ lang_next() { menu_pick "$COMMA" "$LANG_ITEM"; }
 # type <word>: taps each letter in turn, then gives the dictionary thread a moment to answer
 type_word() { local c; for c in $(echo "$1" | sed 's/./& /g'); do tap $(K "$c"); done; sleep 0.9; }
 
+# Wait until Android reports `want` as both the default and the bound input method (an `ime set` and its service bind finish
+# asynchronously, so launching the test field right away can bind the previous keyboard instead).
+wait_ime() {
+  local want="$1"
+  for _ in $(seq 1 60); do
+    [ "$(a settings get secure default_input_method | tr -d '\r')" = "$want" ] && a dumpsys input_method | grep -q "mCurMethodId=$want" && return 0
+    sleep 0.1
+  done
+  echo "WARN: $want did not become the current input method" >&2
+  return 1
+}
+
 # Launch the test field (extra args go to `am start`) and wait until the keyboard has been created and drawn.
 launch_field() {
   # Each script starts with nothing learned, so what one script teaches the keyboard cannot change another's result. (learning.sh and training.sh manage state themselves.)
   [ -n "${KEEP_STATE:-}" ] || as_app "rm -rf files/personal files/wisp-settings.properties" >/dev/null 2>&1
   # Select another keyboard first: "ime set" is a no-op when Wisp is already current, and then no fresh start happens.
-  a ime set "$OTHER_IME" >/dev/null 2>&1
-  a am force-stop "$P"; a ime enable "$P/app.wisp.keyboard.WispIme" >/dev/null; a ime set "$P/app.wisp.keyboard.WispIme" >/dev/null; a logcat -c
+  a ime set "$OTHER_IME" >/dev/null 2>&1; wait_ime "$OTHER_IME"
+  a am force-stop "$P"; a ime enable "$P/app.wisp.keyboard.WispIme" >/dev/null; a ime set "$P/app.wisp.keyboard.WispIme" >/dev/null; wait_ime "$P/app.wisp.keyboard.WispIme"; sleep 0.4; a logcat -c
   a am start -n "$P/app.wisp.keyboard.SpikeFieldActivity" "$@" >/dev/null
   local up=0
-  for _ in $(seq 1 60); do a logcat -d -s WISP_PROBE | grep -q view_created && { up=1; break; }; sleep 0.25; done
+  for i in $(seq 1 60); do
+    a logcat -d -s WISP_PROBE | grep -q view_created && { up=1; break; }
+    # On a loaded emulator the field's first show request can race the keyboard service binding; tapping the field asks again.
+    [ $((i % 12)) = 0 ] && a input tap $((W / 2)) $((H / 4))
+    sleep 0.25
+  done
   [ $up = 1 ] || echo "WARN: keyboard did not appear after launch" >&2
   sleep 2.8   # the keyboard window is still animating in for a moment after its view exists
   a input tap $((W / 2)) $((H / 4)); sleep 0.5   # the first touch after launch is swallowed by window focus; spend it on the text area

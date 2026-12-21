@@ -48,8 +48,10 @@ class GestureEngine(
      * nothing fits: an absurd path still has a nearest word.
      */
     @Volatile var confidentFit = 0.32f
-    /** A swipe whose best word fits the path this well is typed even when another word is nearly as good (measured: real swipes 0.03 to 0.1, nonsense 0.2 to 0.4); worse than this, nothing is typed and the strip offers choices. */
+    /** A swipe whose best word fits the path this well is typed even when another word is nearly as good (measured: real swipes 0.03 to 0.1, nonsense 0.2 to 0.4); worse than this, the strip offers choices first but the best word is still typed while its fit stays under [absurdFit]. */
     @Volatile var plausibleFit = 0.25f
+    /** A swipe that fits no word this well (a line across unrelated keys, like q-x-z-v) types nothing; the strip offers the letters it crossed and the best words. */
+    @Volatile var absurdFit = 0.60f
 
     private var importedStamp = 0L
 
@@ -143,7 +145,8 @@ class GestureEngine(
         val literal = g.literal(xs, ys, n).ifEmpty { null }
         if (hits.isEmpty()) return if (literal != null) GestureOutcome(emptyList(), false, literal) else null
         val margin = if (hits.size > 1) hits[1].cost - hits[0].cost else Float.MAX_VALUE
-        return GestureOutcome(hits.map { it.word }, margin >= confidentMargin && hits[0].fit <= confidentFit, literal, plausible = hits[0].fit <= plausibleFit)
+        val fit = hits[0].fit
+        return GestureOutcome(hits.map { it.word }, margin >= confidentMargin && fit <= confidentFit, literal, plausible = fit <= plausibleFit, absurd = fit > absurdFit)
     }
 
     fun close() {

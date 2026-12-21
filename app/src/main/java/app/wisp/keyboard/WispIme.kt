@@ -209,8 +209,59 @@ class WispIme : InputMethodService() {
         val railView = PlacementRail(this, style.themeFor(this)).also { it.visibility = View.GONE; it.onAction = ::onRail }
         outer.addView(railView, FrameLayout.LayoutParams(0, 0, android.view.Gravity.BOTTOM))
         host = outer; floatRoot = root; floatGrip = grip; rail = railView
+        outer.background = hostBackground
+        // Android 15 draws the keyboard behind the navigation bar when the app targets API 35+, so the bottom row would sit
+        // under the gesture pill (and taps there would go to the system). Keep the keys above it; the strip under them takes
+        // the board's bottom colour in hostBackground.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(outer) { v, insets ->
+            val nav = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+            val mandatory = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures())
+            val l = nav.left; val t = nav.top; val r = nav.right; val b = maxOf(nav.bottom, mandatory.bottom)
+            // During the first layout Android can dispatch a zero inset before the real one; applying it would measure the window
+            // without the bottom strip and leave the next requestLayout uncounted. Keep what we have until a real inset arrives.
+            if (l != 0 || t != 0 || r != 0 || b != 0 || navInset.bottom == 0) applyNavInsets(l, t, r, b)
+            insets
+        }
+        applyNavInsetsFromWindow()
         applyStyleIfChanged(force = true)
+        androidx.core.view.ViewCompat.requestApplyInsets(outer)
         return outer
+    }
+
+    private val navInset = android.graphics.Rect()
+    private fun applyNavInsets(l: Int, t: Int, r: Int, b: Int) {
+        val v = host ?: return
+        if (navInset.left == l && navInset.top == t && navInset.right == r && navInset.bottom == b &&
+            v.paddingLeft == l && v.paddingTop == t && v.paddingRight == r && v.paddingBottom == b) return
+        navInset.set(l, t, r, b)
+        v.setPadding(l, t, r, b)
+        v.requestLayout()
+        hostBackground.invalidateSelf()
+    }
+    private fun applyNavInsetsFromWindow() {
+        if (Build.VERSION.SDK_INT < 30 || host == null) return
+        try {
+            val wm = getSystemService(android.view.WindowManager::class.java) ?: return
+            val wi = wm.currentWindowMetrics.windowInsets
+            val nav = wi.getInsets(android.view.WindowInsets.Type.navigationBars())
+            val mandatory = wi.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures())
+            applyNavInsets(nav.left, nav.top, nav.right, maxOf(nav.bottom, mandatory.bottom))
+        } catch (_: Throwable) {}
+    }
+    /** Paints only the padding the navigation bar needs, leaving a floating keyboard's surroundings transparent. */
+    private val hostBackground = object : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint()
+        override fun draw(canvas: android.graphics.Canvas) {
+            if (placement.mode == Placement.Mode.FLOATING) return
+            paint.color = style.themeFor(this@WispIme).bottomColor()
+            val b = bounds
+            if (navInset.bottom > 0) canvas.drawRect(b.left.toFloat(), (b.bottom - navInset.bottom).toFloat(), b.right.toFloat(), b.bottom.toFloat(), paint)
+            if (navInset.right > 0) canvas.drawRect((b.right - navInset.right).toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), paint)
+            if (navInset.left > 0) canvas.drawRect(b.left.toFloat(), b.top.toFloat(), (b.left + navInset.left).toFloat(), b.bottom.toFloat(), paint)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+        @Deprecated("Required by Drawable") override fun getOpacity() = android.graphics.PixelFormat.TRANSPARENT
     }
 
     // ---- emoji, kaomoji and symbols: opened on demand, released on close; search types through the keyboard's own keys -----------
@@ -387,6 +438,7 @@ class WispIme : InputMethodService() {
         }
         editing?.show(p, f)
         updateRail(p, f)
+        hostBackground.invalidateSelf()
         h.requestLayout()
         if (save) Placement.save(this, landscape(), p)
     }
@@ -554,12 +606,15 @@ class WispIme : InputMethodService() {
         if (numberRowChanged && !force) setMode(mode)
         floatRoot?.let { it.background = boardBackground; it.invalidate() }
         paintNavigationBar(next.themeFor(this))
+        hostBackground.invalidateSelf()
+        host?.invalidate()
         rail?.setTheme(next.themeFor(this))
         loadPlacement()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        applyNavInsetsFromWindow()
         applyStyleIfChanged()
     }
 
@@ -606,7 +661,10 @@ class WispIme : InputMethodService() {
 
     /** Back to the previous keyboard; if there is none, offer the system picker. */
     private fun switchKeyboard() {
+        // Back to the previous keyboard; when Android's history has the current keyboard on top (just after launch, or after a
+        // test or launcher set the IME), move on to the next one instead of opening the picker on a short tap.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && switchToPreviousInputMethod()) return
+        if (switchToNextInputMethod(false)) return
         showPicker()
     }
 
@@ -808,6 +866,7 @@ class WispIme : InputMethodService() {
         keys?.gesturesEnabled = style.glide && f.kind in listOf(FieldKind.TEXT, FieldKind.URL, FieldKind.EMAIL)      // not only in "suggestion" fields: search boxes and address bars swipe too
         if (!restarting) mode = Mode.LETTERS
         setMode(mode)
+        applyNavInsetsFromWindow()
         controller.onFieldStarted(restarting)
         if (!restarting) scheduleAdopt()
         keys?.shifted = mode == Mode.LETTERS && controller.shift != Shift.OFF; keys?.capsLock = mode == Mode.LETTERS && controller.shift == Shift.CAPS

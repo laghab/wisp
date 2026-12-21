@@ -7,7 +7,10 @@ use fst::{IntoStreamer, Map, MapBuilder, Streamer};
 use std::collections::HashMap;
 
 pub const MAX_WORD: usize = 24;
-const MAGIC: &[u8; 4] = b"WLX1";
+const MAGIC: &[u8; 4] = b"WLX3";
+/// Mark in the word map for a spelling the list blocks (common misspellings). Kept as a zero-weight word so the
+/// glide index stays the same, but hidden from completions and corrections.
+const BLOCKED: u64 = 256;
 
 /// Where the keys are, so that a slip to a neighbouring key costs less than an unrelated letter.
 pub struct Proximity {
@@ -67,6 +70,13 @@ pub struct Candidate {
     pub safe: bool,
 }
 
+/// The name penalty also catches the pronoun contractions ("I'm", "I've", "I'd", "I'll": one capital letter out of
+/// several), which are everyday words. Their rating is put back when suggesting, without changing the stored list
+/// (the glide index is tuned against the stored numbers).
+fn suggest_freq(word: &str, f: u8) -> i32 {
+    f as i32 + if word.starts_with("i'") { 45 } else { 0 }
+}
+
 /// Names and acronyms are rated almost as high as everyday words in the source lists ("ADHD" 91, "hello" 120), so
 /// they are pushed down: a name loses 45 points, an acronym 90. A lowercase spelling keeps its rating.
 fn adjusted(word: &str, f: u8) -> u8 {
@@ -88,31 +98,36 @@ impl Lexicon {
     /// Builds the on-disk form from `word<TAB>freq` lines and `prev<TAB>next<TAB>rank` lines.
     pub fn build(words: &str, bigrams: &str) -> Vec<u8> {
         // One flat list, sorted, with duplicates (same word in different case) merged: no per-word map.
-        let mut list: Vec<(String, u8)> = Vec::with_capacity(words.len() / 12);
+        let mut list: Vec<(String, u64)> = Vec::with_capacity(words.len() / 12);
         for line in words.lines() {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let (w, f) = match line.split_once('\t') {
-                Some((w, f)) => (w.trim(), f.trim().parse::<i32>().unwrap_or(100).clamp(0, 255) as u8),
+            let (w, raw) = match line.split_once('\t') {
+                Some((w, f)) => (w.trim(), f.trim().parse::<i32>().unwrap_or(100)),
                 None => (line.trim(), 100),
             };
             if w.is_empty() || w.len() > 40 || w.chars().any(char::is_whitespace) {
                 continue;
             }
-            list.push((w.to_lowercase(), adjusted(w, f)));
+            // A negative number is the list's "blocked spelling" mark (common misspellings like "im", "thats", "alot"):
+            // they must not be words, or a typo that matches one would never be corrected.
+            let value = if raw < 0 { BLOCKED } else { adjusted(w, raw.clamp(0, 255) as u8) as u64 };
+            list.push((w.to_lowercase(), value));
         }
         list.sort();
         let mut b = MapBuilder::memory();
         let mut i = 0;
         while i < list.len() {
-            let mut best = list[i].1;
-            let mut j = i + 1;
+            let mut best: Option<u64> = None;
+            let mut j = i;
             while j < list.len() && list[j].0 == list[i].0 {
-                best = best.max(list[j].1);
+                if list[j].1 != BLOCKED {
+                    best = Some(best.map_or(list[j].1, |v: u64| v.max(list[j].1)));
+                }
                 j += 1;
             }
-            let _ = b.insert(&list[i].0, best as u64);
+            let _ = b.insert(&list[i].0, best.unwrap_or(BLOCKED));
             i = j;
         }
         drop(list);
@@ -167,7 +182,7 @@ impl Lexicon {
 
     /// Frequency byte of `word`, or `None` when it is not a word.
     pub fn freq(&self, word: &str) -> Option<u8> {
-        self.map.get(word.to_lowercase()).map(|f| f as u8)
+        self.map.get(word.to_lowercase()).filter(|&f| f != BLOCKED).map(|f| f as u8)
     }
 
     pub fn len(&self) -> usize {
@@ -214,7 +229,7 @@ impl Lexicon {
 
     /// Up to `limit` candidates for `typed`, best first: completions of it and corrections of it.
     pub fn suggest(&self, typed: &str, prox: &Proximity, prev: Option<&str>, limit: usize) -> Vec<Candidate> {
-        let t = typed.to_lowercase();
+        let t = typed.to_lowercase().replace('\u{2019}', "'");
         let prev = prev.map(str::to_lowercase);
         let mut out: Vec<Candidate> = Vec::new();
         if t.is_empty() {
@@ -225,14 +240,14 @@ impl Lexicon {
             }
             return out;
         }
-        let known = self.map.contains_key(&t);
+        let known = self.map.get(&t).is_some_and(|f| f != BLOCKED);
         let bonus = |w: &str| prev.as_deref().and_then(|p| self.pair_rank(p, w)).map_or(0, |r| 45_000 - r as i32 * 4_000);
 
         // Completions: words that start with what was typed.
         let mut comp: Vec<(i32, String)> = Vec::new();
         let mut s = self.map.search(Str::new(&t).starts_with()).into_stream();
         while let Some((k, f)) = s.next() {
-            if k.len() == t.len() {
+            if k.len() == t.len() || f == BLOCKED {
                 continue;
             }
             let w = String::from_utf8_lossy(k).into_owned();
@@ -247,23 +262,43 @@ impl Lexicon {
 
         // The typed word itself when it is a word.
         if known {
-            let f = self.map.get(&t).unwrap_or(0) as i32;
+            let f = suggest_freq(&t, self.map.get(&t).unwrap_or(0) as u8);
             out.push(Candidate { word: t.clone(), score: 250_000 + f * 800 + 60_000 + bonus(&t), kind: Kind::Correction, safe: false });
         }
 
-        // Corrections: whole words within a small edit cost.
-        if t.len() <= MAX_WORD && t.is_ascii() && t.len() >= 2 {
-            let max_cost = if t.len() <= 3 { 1.0 } else { 1.6 };
-            let a = EditAutomaton::new(t.as_bytes(), prox, max_cost);
+        // Corrections: whole words within a small edit cost. Apostrophes are ignored when comparing ("thats" matches
+        // "that's", "dont" matches "don't", "do'nt" matches "don't"), so a missing or misplaced apostrophe costs nothing.
+        let folded: String = t.chars().filter(|&c| c != '\'').collect();
+        if folded.len() <= MAX_WORD && folded.is_ascii() && folded.len() >= 2 {
+            let max_cost = if folded.len() <= 3 { 1.0 } else { 1.6 };
+            let a = EditAutomaton::new(folded.as_bytes(), prox, max_cost);
             let mut s = self.map.search(&a).into_stream();
             while let Some((k, f)) = s.next() {
+                if f == BLOCKED {
+                    continue;
+                }
                 let w = String::from_utf8_lossy(k).into_owned();
                 if w == t {
                     continue;
                 }
                 let cost = a.cost_of(k);
-                let score = 250_000 + f as i32 * 800 - (cost * 60_000.0) as i32 + bonus(&w);
-                out.push(Candidate { word: w, score, kind: Kind::Correction, safe: !known && cost <= 1.0 });
+                let mut score = 250_000 + suggest_freq(&w, f as u8) * 800 - (cost * 60_000.0) as i32 + bonus(&w);
+                let mut safe = !known && cost <= 1.0;
+                if cost <= 0.0 {
+                    // The typed letters are exactly this word minus its apostrophe: a strong sign the person meant the
+                    // contraction ("thats" -> "that's"). A word the person actually spelled (or a real word) keeps its
+                    // place on top unless it is one of the rare plain spellings above.
+                    if !known && w.contains('\'') && !t.contains('\'') {
+                        score += 30_000;
+                    }
+                    // A few apostrophe-less spellings are also dictionary words, but practically always mean the
+                    // contraction ("cant" is a rare noun; people mean "can't"). Those may be applied on a space.
+                    if contraction_fix(&t) == Some(w.as_str()) {
+                        score += 80_000;
+                        safe = true;
+                    }
+                }
+                out.push(Candidate { word: w, score, kind: Kind::Correction, safe });
             }
         }
         out.sort_by_key(|a| std::cmp::Reverse(a.score));
@@ -272,6 +307,19 @@ impl Lexicon {
         out.truncate(limit);
         out
     }
+}
+
+/// Apostrophe-less spellings that are also dictionary words but should be corrected to the contraction on a space.
+/// Homographs people really type ("its", "were", "lets", "ill", "well", "hell", "id", "shed", "wed", "hes") are left alone.
+const CONTRACTION_FIXES: &[(&str, &str)] = &[
+    ("cant", "can't"),
+    ("hows", "how's"),
+    ("whats", "what's"),
+    ("wont", "won't"),
+];
+
+fn contraction_fix(typed: &str) -> Option<&'static str> {
+    CONTRACTION_FIXES.iter().find(|(plain, _)| *plain == typed).map(|&(_, fix)| fix)
 }
 
 // ---- weighted edit distance as an FST automaton ---------------------------------------------------------------------
@@ -326,6 +374,12 @@ impl<'a> Automaton for EditAutomaton<'a> {
     }
 
     fn accept(&self, s: &Rows, byte: u8) -> Rows {
+        // An apostrophe inside a dictionary word is invisible to the match: the typed text has had its apostrophes
+        // removed, so "don't" and "dont" are the same word as far as edit cost goes. A leading apostrophe ("'cause")
+        // still counts, so typing "cause" does not match it for free.
+        if byte == b'\'' && s.depth > 0 {
+            return s.clone();
+        }
         let n = self.typed.len();
         let mut next = Rows { r: [[f32::MAX / 4.0; N]; 3], last: byte, depth: s.depth + 1 };
         next.r[1] = s.r[0];
@@ -418,6 +472,65 @@ mod tests {
         assert_eq!(words(&c), ["are", "many"]);
         let c = l.suggest("ar", &qwerty(), Some("how"), 3);
         assert_eq!(words(&c)[0], "are");
+    }
+
+    #[test]
+    fn apostrophes_are_filled_in_and_unknown_spellings_are_safe() {
+        let words = "that\t220\nthat's\t176\nthat'd\t100\ndon't\t203\ndone\t190\ni\t230\nis\t210\nI'm\t188\nin\t200\nI've\t180\nyou're\t188\nyour\t190\nyou\t200\nI'd\t172\nid\t121\nwere\t187\nwe're\t188\nits\t164\nit's\t180\ncan't\t183\ncant\t119\nwon't\t173\nwont\t119\nwasn't\t171\nwant\t190\nhe's\t169\nyes\t170\nwhere's\t150\nwhere\t200\nwheres\t-1\nim\t-1\nhello\t174\n";
+        let l = Lexicon::from_bytes(Lexicon::build(words, "")).unwrap();
+        let p = qwerty();
+        let top = |t: &str| l.suggest(t, &p, None, 5);
+
+        let c = top("thats");
+        assert_eq!(c[0].word, "that's");
+        assert!(c[0].safe);
+        let c = top("dont");
+        assert_eq!(c[0].word, "don't");
+        assert!(c[0].safe);
+        let c = top("im");
+        assert_eq!(c[0].word, "i'm");
+        assert!(c[0].safe);
+        let c = top("youre");
+        assert_eq!(c[0].word, "you're");
+        assert!(c[0].safe);
+        let c = top("wasnt");
+        assert_eq!(c[0].word, "wasn't");
+        assert!(c[0].safe);
+        let c = top("hes");
+        assert_eq!(c[0].word, "he's");
+        assert!(c[0].safe);
+
+        // A transposed apostrophe is still the contraction.
+        let c = top("do'nt");
+        assert_eq!(c[0].word, "don't");
+        assert!(c[0].safe);
+        // Typing the contraction properly keeps it.
+        assert_eq!(top("don't")[0].word, "don't");
+        assert_eq!(top("that's")[0].word, "that's");
+
+        // Rare dictionary words that are practically always contractions are fixed on a space.
+        let c = top("cant");
+        assert_eq!(c[0].word, "can't");
+        assert!(c[0].safe);
+        let c = top("wont");
+        assert_eq!(c[0].word, "won't");
+        assert!(c[0].safe);
+        let c = top("wheres");
+        assert_eq!(c[0].word, "where's");
+        assert!(c[0].safe);
+
+        // Real words people type on purpose are offered the contraction but never silently changed.
+        let c = top("were");
+        assert_eq!(c[0].word, "were");
+        assert!(c.iter().all(|c| !c.safe));
+        assert!(c.iter().any(|c| c.word == "we're"));
+        let c = top("its");
+        assert_eq!(c[0].word, "its");
+        assert!(c.iter().all(|c| !c.safe));
+        assert!(c.iter().any(|c| c.word == "it's"));
+        let c = top("id");
+        assert_eq!(c[0].word, "id");
+        assert!(c.iter().all(|c| !c.safe));
     }
 
     #[test]

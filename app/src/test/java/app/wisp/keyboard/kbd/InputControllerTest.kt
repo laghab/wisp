@@ -322,6 +322,16 @@ class InputControllerTest {
         assertEquals("raghav ", e.shown)
     }
 
+    @Test fun anAbsurdSwipeInsertsNothingAndOffersTheLiteralLetters() {
+        val e = FakeEditor(); val c = controller(e); var bar = BarState.IDLE; c.onBarChanged = { bar = it }
+        c.onGestureOutcome(GestureOutcome(listOf("wb", "wa"), false, "qsxzxcv", plausible = false, absurd = true))
+        assertEquals("", e.shown)
+        assertEquals(listOf("qsxzxcv", "wb", "wa"), bar.items.map { it.text })
+        assertFalse(bar.items.any { it.highlight })
+        c.onSuggestionTapped(1)
+        assertEquals("wb ", e.shown)
+    }
+
     @Test fun aSwipeEndsAWordBeingTyped() {
         val e = FakeEditor(); val c = controller(e)
         c.type("hel"); c.onGestureOutcome(outcome("world"))
@@ -447,6 +457,36 @@ class InputControllerTest {
         assertEquals("The", InputController.applyCase("Teh", "the"))
         assertEquals("THE", InputController.applyCase("TEH", "the"))
         assertEquals("the", InputController.applyCase("teh", "the"))
+    }
+
+    @Test fun pronounICapitalisation() {
+        assertEquals("I", InputController.applyCase("i", "i"))
+        assertEquals("I'm", InputController.applyCase("im", "i'm"))
+        assertEquals("I'm", InputController.applyCase("Im", "i'm"))
+        assertEquals("I'VE", InputController.applyCase("IVE", "i've"))
+        assertEquals("it's", InputController.applyCase("its", "it's"))
+    }
+
+    @Test fun pronounIAloneIsCapitalisedMidSentence() {
+        val e = FakeEditor(); val c = controller(e, FakeSuggester())
+        c.type("a "); c.type("i ")
+        assertEquals("a I ", e.shown)
+    }
+
+    @Test fun safeContractionFixAppliesEvenWhenThePlainSpellingIsAWord() {
+        val e = FakeEditor(); val c = controller(e, FakeSuggester())
+        c.type("cant")
+        c.onSuggestions(SuggestionResult("cant", listOf(cand("can't", 476_400), cand("cant", 405_200, 0x00000001)), true))
+        c.type(" ")
+        assertEquals("can't ", e.shown)
+    }
+
+    @Test fun aWordInTheDictionaryIsNotChangedIntoAContractionWithoutASafeFlag() {
+        val e = FakeEditor(); val c = controller(e, FakeSuggester())
+        c.type("were")
+        c.onSuggestions(SuggestionResult("were", listOf(cand("we're", 400_400), cand("were", 459_600, 0x70000001)), true))
+        c.type(" ")
+        assertEquals("were ", e.shown)
     }
 
     @Test fun movingTheCursorEndsTheWordWithoutCorrecting() {

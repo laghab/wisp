@@ -10,8 +10,12 @@ prompt_word() {
 style() { as_app "cat files/personal/gesture_style.txt" 2>/dev/null; }
 
 a am force-stop "$P"; as_app "rm -f files/personal/gesture_style.txt files/personal/training_en_US.tsv" >/dev/null 2>&1
-a ime set "$OTHER_IME" >/dev/null 2>&1
-a am start -n "$P/app.wisp.keyboard.PracticeForTests" >/dev/null; sleep 7
+a ime set "$OTHER_IME" >/dev/null 2>&1; a logcat -c
+a am start -n "$P/app.wisp.keyboard.PracticeForTests" >/dev/null
+# This screen has its own keyboard view, so take its key positions from what it drew instead of the last test field's.
+line=""; for _ in $(seq 1 40); do line="$(a logcat -d -s WISP_GEOM | grep -o 'keys .*' | tail -1 | tr -d '\r')"; [ -n "$line" ] && break; sleep 0.25; done
+[ -n "$line" ] && echo "$line" | tr ' ' '\n' | sed -n 's/^\(-\{0,1\}[0-9]*\):\([0-9]*\),\([0-9]*\),\([0-9]*\),\([0-9]*\)$/\1 \2 \3 \4 \5/p' > "$KEYS"
+sleep 7
 
 done_n=0; ok=0
 for i in $(seq 1 20); do

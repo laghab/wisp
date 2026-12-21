@@ -48,6 +48,43 @@ class GestureTrainingActivity : Activity() {
     private var firstTry = 0
     private val rnd = Random()
 
+    private val navInset = android.graphics.Rect()
+    private var gestureLeft = 0
+    private var gestureRight = 0
+    private fun applyNavInsets(v: android.view.View, l: Int, t: Int, r: Int, b: Int) {
+        if (navInset.left == l && navInset.top == t && navInset.right == r && navInset.bottom == b &&
+            v.paddingLeft == l && v.paddingTop == t && v.paddingRight == r && v.paddingBottom == b) return
+        navInset.set(l, t, r, b)
+        v.setPadding(l, t, r, b)
+    }
+    private fun applyNavInsetsFromWindow(v: android.view.ViewGroup) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        try {
+            val wi = getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.windowInsets
+            val nav = wi.getInsets(android.view.WindowInsets.Type.navigationBars())
+            val mandatory = wi.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures())
+            val gestures = wi.getInsets(android.view.WindowInsets.Type.systemGestures())
+            gestureLeft = gestures.left; gestureRight = gestures.right
+            applyNavInsets(v, nav.left, nav.top, nav.right, maxOf(nav.bottom, mandatory.bottom))
+            updateGestureExclusions(v)
+        } catch (_: Throwable) {}
+    }
+    /**
+     * The practice keyboard touches the screen edges like the real one, so swipes starting on its outer keys (q, a, z / p, l, m)
+     * would be read as the system back gesture. Exclude the top three letter rows at both edges; Android allows 200 dp per edge
+     * and these rows take about 180 dp.
+     */
+    private fun updateGestureExclusions(root: android.view.ViewGroup) {
+        if (android.os.Build.VERSION.SDK_INT < 29 || keys.width == 0 || keys.height == 0) return
+        val r = android.graphics.Rect(0, 0, keys.width, keys.height)
+        root.offsetDescendantRectToMyCoords(keys, r)
+        val rowsBottom = r.top + r.height() * 3 / 4
+        val out = ArrayList<android.graphics.Rect>(2)
+        if (gestureLeft > 0) out.add(android.graphics.Rect(r.left, r.top, r.left + gestureLeft, rowsBottom))
+        if (gestureRight > 0) out.add(android.graphics.Rect(r.right - gestureRight, r.top, r.right, rowsBottom))
+        root.systemGestureExclusionRects = out
+    }
+
     private fun dir() = File(filesDir, "personal")
     private fun styleFile() = File(dir(), "gesture_style.txt")
     private fun statsFile() = File(dir(), "training_${language.tag}.tsv")
@@ -84,7 +121,7 @@ class GestureTrainingActivity : Activity() {
         val keysFrame = android.widget.FrameLayout(this).apply {
             addView(keys, android.widget.FrameLayout.LayoutParams((frame.width * d).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = (frame.left * d).toInt(); bottomMargin = (frame.gap * d).toInt() })
         }
-        setContentView(LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(plum)
             addView(TextView(this@GestureTrainingActivity).apply { text = "Swipe the word across the letters"; textSize = 14f; setTextColor(muted); gravity = Gravity.CENTER; setPadding(0, 72, 0, 0) })
             addView(prompt, ViewGroup.LayoutParams.MATCH_PARENT, 0); (prompt.layoutParams as LinearLayout.LayoutParams).weight = 1f
@@ -92,7 +129,22 @@ class GestureTrainingActivity : Activity() {
             addView(feedback, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(again, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(keysFrame, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        })
+        }
+        setContentView(root)
+        // Android 15 lays activities out behind the navigation bar; keep the practice keyboard above the gesture area like the real one.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val nav = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+            val mandatory = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures())
+            val gestures = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemGestures())
+            gestureLeft = gestures.left; gestureRight = gestures.right
+            val l = nav.left; val t = nav.top; val r = nav.right; val b = maxOf(nav.bottom, mandatory.bottom)
+            if (l != 0 || t != 0 || r != 0 || b != 0 || navInset.bottom == 0) applyNavInsets(v, l, t, r, b)
+            updateGestureExclusions(root)
+            insets
+        }
+        applyNavInsetsFromWindow(root)
+        androidx.core.view.ViewCompat.requestApplyInsets(root)
+        keys.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGestureExclusions(root) }
         prompt.text = "..."; progress.text = "Getting the word list ready"
         thread {
             val sources = DictionaryProvider(this).open(language)

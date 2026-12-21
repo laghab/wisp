@@ -21,4 +21,31 @@ expect "tapping the middle suggestion applies it" "world "
 clear_field
 type_word hello; tap $SPACE; sleep 0.4
 expect "a correct word is left alone" "hello "
+
+# Missing and misplaced apostrophes, and the pronoun I.
+clear_field
+type_word thats; tap $SPACE; sleep 0.4
+expect "missing apostrophe: thats + space -> that's" "that's "
+tap $BKSP
+expect "one backspace takes the contraction fix back" "thats"
+
+clear_field
+type_word dont; tap $SPACE; sleep 0.4
+expect "dont + space -> don't" "don't "
+
+clear_field
+type_word cant; tap $SPACE; sleep 0.4
+expect "cant + space -> can't (even though cant is a rare word)" "can't "
+
+clear_field
+type_word im; tap $SPACE; sleep 0.4
+expect "im + space -> I'm" "I'm "
+
+clear_field
+type_word were; tap $SPACE; sleep 0.4
+expect "a real word is not turned into a contraction: were stays were" "were "
+
+clear_field
+type_word a; tap $SPACE; type_word i; tap $SPACE; sleep 0.4
+expect "the pronoun I is capitalised mid-sentence" "a I "
 exit $FAILED

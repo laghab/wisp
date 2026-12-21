@@ -262,8 +262,9 @@ class InputController(private val editor: Editor, private val clock: () -> Long 
         if (composer.isEmpty && dictation != null) { undoDictation(); return@edit }
         if (composer.isEmpty && gestureItems != null) { onGestureItemTapped(index); return@edit }
         if (composer.isEmpty) {
-            val word = predictions.getOrNull(intArrayOf(1, 0, 2).getOrElse(index) { -1 }) ?: return@edit      // the best one is in the middle slot
+            val predicted = predictions.getOrNull(intArrayOf(1, 0, 2).getOrElse(index) { -1 }) ?: return@edit      // the best one is in the middle slot
             if (!predictionsFit()) { dropPredictions(); return@edit }
+            val word = applyCase(predicted, predicted)
             editor.commit("$word ")
             learn(word, previousWord, strong = false)
             previousWord = word.lowercase(); correction = null
@@ -370,8 +371,8 @@ class InputController(private val editor: Editor, private val clock: () -> Long 
         val typed = composer.text
         val r = result
         val target = if (allowCorrection && autoCorrect && r != null && keepAsTyped != typed && adoptedAs != typed) AutoCorrectPolicy.choose(typed, r) else null      // a word that was already there is only changed when the user picks a suggestion
-        val finalWord = if (target != null) applyCase(typed, target.word) else typed
-        if (target != null) editor.setComposing(finalWord)
+        val finalWord = if (target != null) applyCase(typed, target.word) else applyCase(typed, typed)
+        if (finalWord != typed) editor.setComposing(finalWord)
         editor.finishComposing()
         val before = previousWord
         // Taking a correction back with backspace is a hint, not a decision: it needs a second use before the word becomes the user's own.
@@ -475,16 +476,19 @@ class InputController(private val editor: Editor, private val clock: () -> Long 
         endWord(null, allowCorrection = false)
         clearGesture(); forgetRejection()
         val offered = LinkedHashSet<String>()
-        // The best word is typed whenever it plausibly fits (like every other swipe keyboard), with the runners-up in the strip to swap to.
-        // Only a swipe that fits nothing well leaves the field alone and offers choices, the letters it passed over first.
+        // The best word is typed whenever it fits at all (like every other swipe keyboard), with the runners-up in the strip to swap to.
+        // A swipe that crosses unrelated keys (absurd) leaves the field alone and offers the letters it passed over first.
+        val absurd = o.absurd && !o.plausible
         if (o.plausible) { offered.addAll(o.words); o.literal?.let { offered.add(it) } } else { o.literal?.let { offered.add(it) }; offered.addAll(o.words) }
-        val items = offered.take(3)
+        val items = offered.take(3).map { applyCase(it, it) }
         if (items.isEmpty()) { publishBar(); return@edit }
         gesturePrevious = previousWord
         gestureItems = items
-        // Whatever the decoder thinks fits best is always typed, even when it is a poor fit, so a swipe never leaves the field empty; the others stay in the strip.
-        val best = if (o.plausible) 0 else (o.words.firstOrNull()?.let { items.indexOf(it) }?.takeIf { it >= 0 } ?: 0)
-        insertGestureWord(items[best]); gestureInserted = true; gestureSelected = best; onGestureInserted?.invoke()
+        if (!absurd) {
+            // Whatever the decoder thinks fits best is still typed when the fit is poor but not absurd, so a real sloppy swipe never leaves the field empty; the others stay in the strip.
+            val best = if (o.plausible) 0 else (o.words.firstOrNull()?.let { w -> items.indexOfFirst { it.equals(applyCase(w, w), ignoreCase = true) } }?.takeIf { it >= 0 } ?: 0)
+            insertGestureWord(items[best]); gestureInserted = true; gestureSelected = best; onGestureInserted?.invoke()
+        }
         publishBar()
     }
 
@@ -504,7 +508,7 @@ class InputController(private val editor: Editor, private val clock: () -> Long 
 
     /** Types [word] after a swipe: capitalised when shift asks for it, with a space before it when the text before the cursor needs one, and a space after. */
     private fun insertGestureWord(word: String, strong: Boolean = false) {
-        var w = word
+        var w = applyCase(word, word)
         if (shift == Shift.CAPS) w = w.uppercase() else if (shift == Shift.ONCE) w = w.replaceFirstChar { it.uppercase() }
         val before = editor.textBefore(1)?.lastOrNull()
         val lead = if (before != null && !before.isWhitespace() && before !in "([{\"'\u201C\u2018/-@#") " " else ""
@@ -586,11 +590,19 @@ class InputController(private val editor: Editor, private val clock: () -> Long 
         private fun isSentenceEnd(cp: Int) = cp == '.'.code || cp == '!'.code || cp == '?'.code
 
         /** Makes [candidate] follow the capitalisation the user typed: "Teh" gives "The", "TEH" gives "THE". */
-        fun applyCase(typed: String, candidate: String): String = when {
-            typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() } && typed.any { it.isUpperCase() } -> candidate.uppercase()
-            typed.isNotEmpty() && typed[0].isUpperCase() && candidate.isNotEmpty() && candidate[0].isLowerCase() ->
-                candidate.replaceFirstChar { it.uppercase() }
-            else -> candidate
+        fun applyCase(typed: String, candidate: String): String {
+            val cased = when {
+                typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() } && typed.any { it.isUpperCase() } -> candidate.uppercase()
+                typed.isNotEmpty() && typed[0].isUpperCase() && candidate.isNotEmpty() && candidate[0].isLowerCase() ->
+                    candidate.replaceFirstChar { it.uppercase() }
+                else -> candidate
+            }
+            // English writes the pronoun "I" and its contractions with a capital wherever they sit in a sentence.
+            return when {
+                cased == "i" -> "I"
+                cased.length > 2 && cased[0] == 'i' && cased[1] == '\'' -> "I" + cased.substring(1)
+                else -> cased
+            }
         }
     }
 }

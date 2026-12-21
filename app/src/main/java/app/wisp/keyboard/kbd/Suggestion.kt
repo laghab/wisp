@@ -34,11 +34,13 @@ object AutoCorrectPolicy {
     const val MIN_MARGIN = 30_000
 
     fun choose(typed: String, result: SuggestionResult): Candidate? {
-        if (typed.length < 2 || result.typedInDictionary) return null
+        if (typed.length < 2) return null
         if (typed.any { !(it.isLowerCase() || it == '\'') }) return null            // names, acronyms, mixed case: leave alone
         val top = result.candidates.firstOrNull() ?: return null
         if (top.word.equals(typed, ignoreCase = true)) return null
         val whitelisted = top.kind == Candidate.KIND_WHITELIST
+        // Words that are in the dictionary are left alone unless the engine marks the fix safe on its own: the lexicon
+        // does that only for contractions whose plain spelling is a rare word ("cant" -> "can't", "wont" -> "won't").
         if (!whitelisted && (top.kind != Candidate.KIND_CORRECTION || !top.safeToAutoApply)) return null
         if (!whitelisted && top.score < MIN_SCORE) return null
         val second = result.candidates.getOrNull(1)
@@ -51,5 +53,8 @@ object AutoCorrectPolicy {
  * What the gesture decoder concluded. [words] are best first. When [confident] is false the best word is not
  * inserted on its own; the strip offers [literal] (the letters the swipe actually passed over) and the best words.
  */
-/** [confident]: clearly one word. [plausible]: not certain, but the best word fits the path well enough to type it anyway (the strip offers the others). */
-class GestureOutcome(val words: List<String>, val confident: Boolean, val literal: String?, val plausible: Boolean = confident)
+/**
+ * [confident]: clearly one word. [plausible]: not certain, but the best word fits the path well enough to type it anyway (the strip offers the
+ * others). [absurd]: the best word fits so poorly that nothing is typed; the strip offers [literal] and the best words.
+ */
+class GestureOutcome(val words: List<String>, val confident: Boolean, val literal: String?, val plausible: Boolean = confident, val absurd: Boolean = false)
