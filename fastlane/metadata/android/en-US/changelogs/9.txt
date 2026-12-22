@@ -1,0 +1,1 @@
+Wisp 1.0.7: keeps the screen awake while voice typing is active so long dictations are never lost to screen timeout.

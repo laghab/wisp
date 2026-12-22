@@ -642,6 +642,7 @@ class WispIme : InputMethodService() {
         val warming = vc.phase == VoiceController.Phase.WARMING
         val message = vc.failure?.message ?: if (vc.phase == VoiceController.Phase.FINISHING) "Finishing…" else if (warming && vc.partial.isBlank()) "Warming up… you can start talking" else null
         bar?.setVoice(vc.isActive, vc.partial, message)
+        host?.keepScreenOn = vc.isActive
     }
 
     private fun fixVoiceProblem(problem: VoiceController.Problem) {
@@ -906,6 +907,7 @@ class WispIme : InputMethodService() {
     override fun onFinishInput() {
         main.removeCallbacks(adopt)
         voice?.cancel()                              // the field this was meant for is gone
+        host?.keepScreenOn = false
         controller.onExternalCursorMove()
         engine?.flush()
         gestureEngine?.saveStyle()
