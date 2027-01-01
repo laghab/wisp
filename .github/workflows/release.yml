@@ -36,12 +36,13 @@ jobs:
         run: ./gradlew :net:test --no-daemon --no-configuration-cache
 
       - name: Decode permanent signing keystore
-        if: ${{ secrets.WISP_KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_B64: ${{ secrets.WISP_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/wisp-release.jks"
-          echo "WISP_KEYSTORE_PATH=$RUNNER_TEMP/wisp-release.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/wisp-release.jks"
+            echo "WISP_KEYSTORE_PATH=$RUNNER_TEMP/wisp-release.jks" >> "$GITHUB_ENV"
+          fi
 
       - name: Build release APKs
         env:
