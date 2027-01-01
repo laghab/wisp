@@ -24,13 +24,14 @@ object GroqSettings {
     )
 
     val WHISPER_MODELS = listOf(
-        "whisper-large-v3" to "Whisper Large v3",
-        "whisper-large-v3-turbo" to "Whisper Large v3 Turbo (faster)",
+        "whisper-large-v3-turbo" to "Whisper v3 Turbo (fastest)",
+        "whisper-large-v3" to "Whisper Large v3 (max accuracy)",
     )
 
     val LLM_MODELS = listOf(
-        "openai/gpt-oss-120b" to "GPT-OSS 120B",
+        "llama-3.1-8b-instant" to "Llama 3.1 8B Instant (fastest)",
         "llama-3.3-70b-versatile" to "Llama 3.3 70B",
+        "openai/gpt-oss-120b" to "GPT-OSS 120B (slowest)",
     )
 
     val LANGUAGES = listOf(

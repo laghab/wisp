@@ -59,6 +59,7 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
             doOutput = true
             setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            setRequestProperty("Connection", "keep-alive")
             setRequestProperty("User-Agent", userAgent)
         }
         activeConn = conn
@@ -90,6 +91,7 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
         val payload = JSONObject()
             .put("model", model.ifBlank { DEFAULT_LLM_MODEL })
             .put("temperature", 0.0)
+            .put("max_tokens", 512)
             .put(
                 "messages",
                 JSONArray()
@@ -106,6 +108,7 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
             doOutput = true
             setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Connection", "keep-alive")
             setRequestProperty("User-Agent", userAgent)
         }
         activeConn = conn
@@ -148,8 +151,8 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
     companion object {
         const val TRANSCRIPTIONS_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
         const val CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
-        const val DEFAULT_WHISPER_MODEL = "whisper-large-v3"
-        const val DEFAULT_LLM_MODEL = "openai/gpt-oss-120b"
+        const val DEFAULT_WHISPER_MODEL = "whisper-large-v3-turbo"
+        const val DEFAULT_LLM_MODEL = "llama-3.1-8b-instant"
 
         private val HALLUCINATION_PHRASES = setOf(
             "thank you for watching",

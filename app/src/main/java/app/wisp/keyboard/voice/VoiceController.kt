@@ -146,7 +146,9 @@ class VoiceController(
 
         Thread({
             try {
+                val t0 = SystemClock.elapsedRealtime()
                 val (payload, fileName, mime) = encodeBestAudio(samples)
+                val tEnc = SystemClock.elapsedRealtime()
                 val raw = client.transcribe(
                     audioBytes = payload,
                     apiKey = apiKey,
@@ -156,6 +158,7 @@ class VoiceController(
                     fileName = fileName,
                     contentType = mime,
                 )
+                val tAsr = SystemClock.elapsedRealtime()
                 if (token != requestToken) return@Thread
                 if (raw.isBlank() || GroqClient.isSilenceHallucination(raw, durationS, peakRms)) {
                     main.post {
@@ -180,6 +183,8 @@ class VoiceController(
                 } else {
                     raw
                 }
+                val tEnd = SystemClock.elapsedRealtime()
+                android.util.Log.i("WISP_GROQ", "dur=${"%.1f".format(durationS)}s fmt=$fileName bytes=${payload.size} enc=${tEnc-t0}ms asr=${tAsr-tEnc}ms llm=${tEnd-tAsr}ms total=${tEnd-t0}ms")
 
                 DictationStats.record(context, finalText, durationS)
 
@@ -253,11 +258,11 @@ class VoiceController(
     }
 
     /**
-     * Compresses 16 kHz mono PCM to Ogg/Opus (~24 kbps, ~10x smaller than WAV) on Android 10+.
-     * Falls back cleanly to standard WAV if Ogg/Opus encoding fails or on API < 29.
+     * For short dictations (<= 15 s, <= 480 KB), skip MediaCodec Opus encoding completely (0 ms overhead).
+     * For longer dictations (> 15 s), compress to Ogg/Opus (~24 kbps) on Android 10+ to save mobile upload time.
      */
     private fun encodeBestAudio(samples: ShortArray): Triple<ByteArray, String, String> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (samples.size > SAMPLE_RATE * 15 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             encodeOggOpus(samples)?.let { return Triple(it, "recording.ogg", "audio/ogg") }
         }
         return Triple(GroqClient.encodeWav(samples, SAMPLE_RATE), "recording.wav", "audio/wav")
