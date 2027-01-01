@@ -21,8 +21,8 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object RewriteSettings {
     const val ON = "rewrite_on"
-    const val DEFAULT_ADDRESS = "https://openrouter.ai/api/v1"
-    const val DEFAULT_MODEL = "anthropic/claude-haiku-5.5"
+    const val DEFAULT_ADDRESS = "https://api.groq.com/openai/v1"
+    const val DEFAULT_MODEL = "openai/gpt-oss-120b"
 
     fun isOn(context: Context) = WispSettings.get(context).getBoolean(ON, false)
 
@@ -45,9 +45,11 @@ object RewriteSettings {
     fun host(context: Context): String = runCatching { java.net.URI(address(context)).host }.getOrNull() ?: address(context)
 
     private fun keyFile(context: Context) = File(context.applicationContext.filesDir, "rewrite.key")
-    fun hasKey(context: Context) = keyFile(context).length() > IV
+    fun hasOwnKey(context: Context) = keyFile(context).length() > IV
+    /** True if Rewrite has its own key OR can reuse the saved Groq API key automatically. */
+    fun hasKey(context: Context) = hasOwnKey(context) || app.wisp.keyboard.voice.GroqSettings.hasKey(context)
 
-    /** Saves the API key, or forgets it when [key] is blank. */
+    /** Saves a custom API key for Rewrite, or forgets it (falling back to the Groq key). */
     fun setKey(context: Context, key: String) {
         val f = keyFile(context)
         if (key.isBlank()) { f.delete(); return }
@@ -55,12 +57,13 @@ object RewriteSettings {
         f.writeBytes(c.iv + c.doFinal(key.trim().toByteArray()))
     }
 
-    /** The API key, or null when none is saved or it can no longer be read (e.g. after the app's data moved to another phone). */
+    /** Returns Rewrite's own key if saved, otherwise falls back to the Groq API key. */
     fun key(context: Context): String? = runCatching {
+        if (!hasOwnKey(context)) return@runCatching null
         val b = keyFile(context).readBytes()
         val c = Cipher.getInstance(AES).apply { init(Cipher.DECRYPT_MODE, secret(), GCMParameterSpec(128, b, 0, IV)) }
         String(c.doFinal(b, IV, b.size - IV))
-    }.getOrNull()
+    }.getOrNull() ?: app.wisp.keyboard.voice.GroqSettings.key(context)
 
     private fun secret(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

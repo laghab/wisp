@@ -218,14 +218,20 @@ private fun RewriteSection() {
     var hasKey by remember { mutableStateOf(RewriteSettings.hasKey(context)) }
     var key by remember { mutableStateOf("") }
     Section("Rewrite", Icons.Icon.SPARKLE) {
-        SwitchRow("Rewrite with AI", "Adds a button to the toolbar that polishes, shortens or translates your text. Off: no button, and nothing is ever sent.", on) { v -> on = v; RewriteSettings.setOn(context, v) }
+        SwitchRow("Rewrite with AI", "Adds a button to the toolbar that polishes, shortens or translates your text using your Groq key (or a custom provider).", on) { v -> on = v; RewriteSettings.setOn(context, v) }
         if (!on) return@Section
-        Text("The text you choose to rewrite is sent to ${RewriteSettings.host(context)} with your key, and only when you open Rewrite. Turning this on also turns on Wisp's internet switch. The key is stored encrypted on this phone and is left out of backups.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(if (hasKey) "API key (saved; type to replace)" else "API key") }, singleLine = true,
+        val usingGroq = !RewriteSettings.hasOwnKey(context) && app.wisp.keyboard.voice.GroqSettings.hasKey(context)
+        Text(
+            if (usingGroq) "Reusing your saved Groq API key automatically on ${RewriteSettings.host(context)}."
+            else "The text you choose to rewrite is sent to ${RewriteSettings.host(context)} with your key, only when you open Rewrite. Leave the key blank to reuse your Groq key.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(if (RewriteSettings.hasOwnKey(context)) "Custom API key (saved; enter to replace)" else if (usingGroq) "Optional custom API key (using Groq key)" else "API key") }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ RewriteSettings.setKey(context, key); key = ""; hasKey = RewriteSettings.hasKey(context) }, enabled = key.isNotBlank()) { Text("Save key") }
-            if (hasKey) TextButton({ RewriteSettings.setKey(context, ""); hasKey = false }) { Text("Forget key") }
+            if (RewriteSettings.hasOwnKey(context)) TextButton({ RewriteSettings.setKey(context, ""); hasKey = RewriteSettings.hasKey(context) }) { Text("Use Groq key instead") }
         }
         OutlinedTextField(address, { address = it; RewriteSettings.setAddress(context, it) }, Modifier.fillMaxWidth(), label = { Text("Provider address") }, placeholder = { Text(RewriteSettings.DEFAULT_ADDRESS) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))

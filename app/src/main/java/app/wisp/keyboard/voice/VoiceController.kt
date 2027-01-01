@@ -88,7 +88,7 @@ class VoiceController(
         val replay = File(context.filesDir, "debug_mic.wav")
         val m = MicCapture(
             onFrame = { f -> appendFrame(f) },
-            onLevel = { level = it },
+            onLevel = { lv -> level = lv; main.post { if (phase == Phase.LISTENING) onChange() } },
             debugReplay = replay,
         )
         if (!m.start()) {
@@ -180,6 +180,8 @@ class VoiceController(
                 } else {
                     raw
                 }
+
+                DictationStats.record(context, finalText, durationS)
 
                 main.post {
                     if (token != requestToken) return@post

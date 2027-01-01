@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Wisp Theme Studio — 30 Existing + 50 New</title>
+<style>
+  :root { --bg:#0b0d12; --card:#13161f; --line:#232836; --text:#eef1f7; --muted:#97a1b4; --accent:#8fa8ff; --green:#34d399; --red:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; z-index:20; background:rgba(11,13,18,.92); backdrop-filter:blur(14px); border-bottom:1px solid var(--line); padding:14px 20px; }
+  .bar { max-width:1400px; margin:0 auto; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+  h1 { margin:0; font-size:18px; letter-spacing:-.02em; }
+  .sub { color:var(--muted); font-size:12px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  input[type=search] { background:#181c27; border:1px solid var(--line); color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; width:210px; outline:none; }
+  button, .pill { border:1px solid var(--line); background:#171b25; color:var(--text); border-radius:10px; padding:7px 12px; font-size:12px; cursor:pointer; font-weight:500; }
+  button:hover, .pill:hover { border-color:#3b445b; }
+  .pill.active { background:#222a42; border-color:var(--accent); color:#dbe4ff; }
+  .primary { background:var(--accent); color:#0a0d14; border-color:var(--accent); font-weight:700; }
+  .primary:hover { filter:brightness(1.08); }
+  .stats { max-width:1400px; margin:12px auto 0; display:flex; flex-wrap:wrap; gap:10px; align-items:center; font-size:12px; color:var(--muted); padding:0 20px; }
+  .badge { padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+  .b-ex { background:#1e2638; color:#9db4ff; }
+  .b-new { background:#162d26; color:#6ee7b7; }
+  .b-rm { background:#341c1c; color:#fca5a5; }
+  main { max-width:1400px; margin:14px auto 80px; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1.5px solid var(--line); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; transition:border-color .15s, transform .15s; }
+  .card.kept { border-color:var(--green); }
+  .card.removed { border-color:#5a2626; opacity:.62; }
+  .kb { padding:10px; display:flex; flex-direction:column; gap:5px; user-select:none; }
+  .row { display:flex; gap:4px; justify-content:center; }
+  .k { flex:1; height:28px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; box-shadow:0 1px 0 rgba(0,0,0,.22); }
+  .k.mod { flex:1.35; font-size:10px; }
+  .k.space { flex:4.2; font-size:10px; opacity:.85; }
+  .k.enter { flex:1.65; font-weight:700; }
+  .meta { padding:11px 13px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:auto; }
+  .title { font-size:13.5px; font-weight:650; display:flex; align-items:center; gap:6px; }
+  .note { font-size:11px; color:var(--muted); margin-top:2px; }
+  .check { display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; font-weight:600; white-space:nowrap; }
+  .check input { width:16px; height:16px; accent-color:var(--green); cursor:pointer; }
+  .filters { max-width:1400px; margin:12px auto 0; padding:0 20px; display:flex; flex-wrap:wrap; gap:6px; }
+  dialog { background:#11141c; color:var(--text); border:1px solid var(--line); border-radius:16px; max-width:680px; width:92vw; padding:20px; }
+  dialog::backdrop { background:rgba(0,0,0,.72); }
+  textarea { width:100%; height:260px; background:#090b10; color:#d8e2f8; border:1px solid var(--line); border-radius:10px; padding:12px; font-family:ui-monospace,SFMono-Regular,monospace; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div>
+      <h1>Wisp Theme Studio</h1>
+      <div class="sub">30 existing themes + 50 new concepts · Check what to keep, uncheck what to drop, then Export.</div>
+    </div>
+    <div class="controls">
+      <input id="q" type="search" placeholder="Search Star Trek, Frieren, Nord..." />
+      <button id="modeBtn">Preview: Dark</button>
+      <button id="keepAllNew">Add all shown</button>
+      <button id="clearShown">Uncheck shown</button>
+      <button id="exportBtn" class="primary">Export selection</button>
+    </div>
+  </div>
+</header>
+
+<div class="filters" id="filters"></div>
+<div class="stats" id="stats"></div>
+<main id="grid"></main>
+
+<dialog id="dlg">
+  <h3 style="margin:0 0 8px">Your Wisp Theme Selection</h3>
+  <p style="margin:0 0 10px;color:var(--muted);font-size:12px">Copy this and paste it back in chat — or download the JSON file.</p>
+  <textarea id="out" readonly></textarea>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+    <button id="dlBtn">Download .json</button>
+    <button id="copyBtn" class="primary">Copy</button>
+    <button id="closeBtn">Close</button>
+  </div>
+</dialog>
+
+<script>
+const THEMES = [{"id": "angel", "name": "Angel", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#251B2B"], "key": "rgba(255,255,255,0.07)", "mod": "rgba(255,255,255,0.04)", "accent": [0.0, "#FFFFFF"], "fg": "#F6E6EE", "modFg": "#F2C9D8", "accentFg": "#6E3C55", "radius": 18}, "light": {"board": [0.0, "#F3DDE2"], "key": "rgba(255,255,255,0.72)", "mod": "rgba(255,255,255,0.42)", "accent": [0.0, "#FFFFFF"], "fg": "#8A5A6A", "modFg": "#8A5A6A", "accentFg": "#B5708A", "radius": 18}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "brutalist", "name": "Brutalist", "origin": "existing", "category": "Existing", "dark": {"board": "#0E0E0E", "key": "#161616", "mod": "#FFD400", "accent": "#FF4A1C", "fg": "#F2EFE8", "modFg": "#000000", "accentFg": "#000000", "radius": 0}, "light": {"board": "#F2EFE8", "key": "#FFFFFF", "mod": "#FFD400", "accent": "#FF4A1C", "fg": "#000000", "modFg": "#000000", "accentFg": "#000000", "radius": 0}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "cat", "name": "Cat", "origin": "existing", "category": "Existing", "dark": {"board": "#1E1A2A", "key": "#2B253A", "mod": "#241F32", "accent": "#F2A38F", "fg": "#F5E6E0", "modFg": "#F2A38F", "accentFg": "#1E1A2A", "radius": 16}, "light": {"board": "#FBEFE6", "key": "#FFFAF5", "mod": "#F6D9CC", "accent": "#E8907A", "fg": "#5A3A33", "modFg": "#5A3A33", "accentFg": "#FFFAF5", "radius": 16}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "comic", "name": "Comic", "origin": "existing", "category": "Existing", "dark": {"board": "#1C1F4A", "key": "#2C3170", "mod": "#7A3CF0", "accent": "#FF3D3D", "fg": "#FFFFFF", "modFg": "#FFFFFF", "accentFg": "#FFFFFF", "radius": 12}, "light": {"board": "#FFD93B", "key": "#FFFFFF", "mod": "#5BC0F8", "accent": "#FF3D3D", "fg": "#111111", "modFg": "#111111", "accentFg": "#FFFFFF", "radius": 12}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "cosmo-deep", "name": "Cosmo Deep Field", "origin": "existing", "category": "Existing", "dark": {"board": "#05060D", "key": "rgba(22,26,48,0.72)", "mod": "rgba(12,14,28,0.82)", "accent": [0.0, "#7C8CFF"], "fg": "#E6ECFF", "modFg": "#9FB4FF", "accentFg": "#05060D", "radius": 10}, "light": null, "note": "In Wisp 2.0.1"}, {"id": "cyberpunk", "name": "Cyberpunk", "origin": "existing", "category": "Existing", "dark": {"board": "#0B0A12", "key": "rgba(12,12,26,0.92)", "mod": "rgba(40,8,32,0.92)", "accent": "#FCEE0A", "fg": "#00F0FF", "modFg": "#FF2A6D", "accentFg": "#0B0A12", "radius": 0}, "light": null, "note": "In Wisp 2.0.1"}, {"id": "dandelion", "name": "Dandelion", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#1D2233"], "key": "#2E3046", "mod": "#25273A", "accent": "#F1D58A", "fg": "#F1EBD8", "modFg": "#F1EBD8", "accentFg": "#1D2233", "radius": 12}, "light": {"board": "#F3EEDC", "key": "#FBF8EE", "mod": "#E3DCC2", "accent": "#8E9C5E", "fg": "#4A4B3A", "modFg": "#4A4B3A", "accentFg": "#FBF8EE", "radius": 12}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "dog", "name": "Dog", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#1C1A16"], "key": "#2A2620", "mod": "#221F1A", "accent": "#F2B24C", "fg": "#F3E6CF", "modFg": "#F2B24C", "accentFg": "#1C1A16", "radius": 12}, "light": {"board": [0.0, "#FFF6DF"], "key": "#FFFDF6", "mod": "#F4DFA8", "accent": "#E39B2D", "fg": "#3D2E1A", "modFg": "#3D2E1A", "accentFg": "#FFFDF6", "radius": 12}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "dragon", "name": "Dragon", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#1D1430"], "key": "#2A1F42", "mod": "#221936", "accent": "#F28B5B", "fg": "#F2ECFF", "modFg": "#9FE0B8", "accentFg": "#1D1430", "radius": 14}, "light": {"board": [0.0, "#EEF8F0"], "key": "#FFFFFF", "mod": "#CFEBD9", "accent": "#F28B5B", "fg": "#24463A", "modFg": "#24463A", "accentFg": "#FFFFFF", "radius": 14}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "dust-glitter", "name": "Stardust Glitter", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#1D1233"], "key": [0.0, "#2E2350"], "mod": [0.0, "#20193C"], "accent": [0.0, "#F2A6D8"], "fg": "#F3EAFF", "modFg": "#F4C6EA", "accentFg": "#140E26", "radius": 15}, "light": {"board": [0.0, "#F7E3F2"], "key": [0.0, "#FFFFFF"], "mod": [0.0, "#F2DDF3"], "accent": [0.0, "#F2A6D8"], "fg": "#4A3B66", "modFg": "#6B4D8C", "accentFg": "#FFFFFF", "radius": 15}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "factory", "name": "Factory", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#2A2723"], "key": [0.0, "#4A463F"], "mod": [0.0, "#34312C"], "accent": "#F0A030", "fg": "#F2E6C9", "modFg": "#F0A030", "accentFg": "#1C1A17", "radius": 3}, "light": null, "note": "In Wisp 2.0.1"}, {"id": "fire-dragon", "name": "Fire Dragon", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#1F0C0B"], "key": [0.0, "#2E1412"], "mod": "#1A0909", "accent": [0.0, "#FF9A3D"], "fg": "#FFE3D6", "modFg": "#FF8A4C", "accentFg": "#1A0606", "radius": 14}, "light": {"board": [0.0, "#FFF3EA"], "key": "#FFFFFF", "mod": "#FFD9C2", "accent": [0.0, "#FF9A3D"], "fg": "#5A1E14", "modFg": "#5A1E14", "accentFg": "#FFFFFF", "radius": 14}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "forest", "name": "Forest", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#0F1A12"], "key": "#18261A", "mod": "#132015", "accent": "#9FD08A", "fg": "#DDEBD2", "modFg": "#9FD08A", "accentFg": "#0F1A12", "radius": 12}, "light": {"board": [0.0, "#E6EEDC"], "key": "#F7FAF2", "mod": "#CFDDBF", "accent": "#4F7A3A", "fg": "#22331F", "modFg": "#2E4A26", "accentFg": "#F7FAF2", "radius": 12}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "glass", "name": "Liquid Glass", "origin": "existing", "category": "Existing", "dark": {"board": "#2A2F45", "key": [0.0, "rgba(255,255,255,0.34)"], "mod": "rgba(255,255,255,0.08)", "accent": "rgba(255,255,255,0.88)", "fg": "#FFFFFF", "modFg": "#FFFFFF", "accentFg": "#1B1E2E", "radius": 16}, "light": {"board": "#EEF1F8", "key": [0.0, "rgba(255,255,255,0.88)"], "mod": "rgba(255,255,255,0.32)", "accent": "rgba(27,30,46,0.86)", "fg": "#1B1E2E", "modFg": "#1B1E2E", "accentFg": "#FFFFFF", "radius": 16}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "lanterns", "name": "Lanterns", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#18193A"], "key": "rgba(255,255,255,0.07)", "mod": "rgba(255,255,255,0.04)", "accent": [0.0, "#FFB55A"], "fg": "#FFE8C7", "modFg": "#FFB55A", "accentFg": "#18193A", "radius": 14}, "light": {"board": [0.0, "#FFF1E4"], "key": "#FFFBF6", "mod": "#FAD9C2", "accent": [0.0, "#FFB55A"], "fg": "#6A2A18", "modFg": "#6A2A18", "accentFg": "#FFFFFF", "radius": 14}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "lotus", "name": "Lotus Pond", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#0E2124"], "key": "#14302F", "mod": "#1A2A30", "accent": "#F28FB0", "fg": "#E6F2EF", "modFg": "#F6B8CB", "accentFg": "#08161A", "radius": 16}, "light": {"board": [0.0, "#F3F9F6"], "key": "#FFFFFF", "mod": "#F8DCE5", "accent": "#E87A9C", "fg": "#2E4A48", "modFg": "#8A3A57", "accentFg": "#FFFFFF", "radius": 16}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "manga", "name": "Manga", "origin": "existing", "category": "Existing", "dark": {"board": "#0D0D0D", "key": "#111111", "mod": "#F2F2F2", "accent": "#F2F2F2", "fg": "#F2F2F2", "modFg": "#111111", "accentFg": "#111111", "radius": 3}, "light": {"board": "#FFFFFF", "key": "#FFFFFF", "mod": "#111111", "accent": "#111111", "fg": "#111111", "modFg": "#FFFFFF", "accentFg": "#FFFFFF", "radius": 3}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "material", "name": "Material You", "origin": "existing", "category": "Existing", "dark": {"board": "#12140F", "key": "#22261D", "mod": "#344130", "accent": "#B1D18A", "fg": "#E2E4D8", "modFg": "#CDEBA9", "accentFg": "#1F3701", "radius": 14}, "light": {"board": "#EEF2E6", "key": "#FDFEF7", "mod": "#D7E3C8", "accent": "#4C6A2E", "fg": "#1A1C17", "modFg": "#2E4A1A", "accentFg": "#FFFFFF", "radius": 14}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "modern", "name": "Modern", "origin": "existing", "category": "Existing", "dark": {"board": "#151518", "key": "#2A2A2F", "mod": "#1F1F24", "accent": "#6B86FF", "fg": "#F2F2F5", "modFg": "#F2F2F5", "accentFg": "#0B0C10", "radius": 12}, "light": {"board": "#F3F3F5", "key": "#FFFFFF", "mod": "#E2E4EA", "accent": "#3B5BFF", "fg": "#111216", "modFg": "#111216", "accentFg": "#FFFFFF", "radius": 12}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "moon", "name": "Moon Phase", "origin": "existing", "category": "Existing", "dark": {"board": "#1B1524", "key": "#2A2234", "mod": "#221B2B", "accent": "#E6B8C6", "fg": "#EADFEA", "modFg": "#EADFEA", "accentFg": "#1B1524", "radius": 14}, "light": {"board": "#F4D7DD", "key": "#FBE9EC", "mod": "#EBC3CC", "accent": "#8F8590", "fg": "#6E6670", "modFg": "#6E6670", "accentFg": "#FBE9EC", "radius": 14}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "mountains", "name": "Mountains", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#141A2C"], "key": "#1D2438", "mod": "#161C2E", "accent": "#AFC0EC", "fg": "#E4E8F4", "modFg": "#AFC0EC", "accentFg": "#0C1020", "radius": 8}, "light": {"board": [0.0, "#F3EEE7"], "key": "#FFFFFF", "mod": "#DCDDE6", "accent": "#5A6FA8", "fg": "#2B3040", "modFg": "#2B3040", "accentFg": "#FFFFFF", "radius": 8}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "ocean", "name": "Ocean", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#06202C"], "key": "#0B2B3A", "mod": "#082230", "accent": "#4FD1E0", "fg": "#D6F3F8", "modFg": "#4FD1E0", "accentFg": "#03121A", "radius": 16}, "light": {"board": [0.0, "#E3F4F6"], "key": "#F6FCFD", "mod": "#BFE1E7", "accent": "#1F8A9E", "fg": "#0F3442", "modFg": "#0F3442", "accentFg": "#F6FCFD", "radius": 16}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "retro", "name": "Retro", "origin": "existing", "category": "Existing", "dark": {"board": "#24211D", "key": [0.0, "#47423A"], "mod": "#2E2A25", "accent": "#D9542B", "fg": "#E9DCC0", "modFg": "#E9A23B", "accentFg": "#FFF6E6", "radius": 5}, "light": {"board": "#CFC3A6", "key": [0.0, "#F8F1E0"], "mod": "#B3A687", "accent": "#D9542B", "fg": "#3A3226", "modFg": "#2B241A", "accentFg": "#FFF6E6", "radius": 5}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "sakura", "name": "Sakura", "origin": "existing", "category": "Existing", "dark": {"board": "#1A1420", "key": "#2A2030", "mod": "#33263A", "accent": "#F2A7BB", "fg": "#F7E3E8", "modFg": "#F7E3E8", "accentFg": "#1A1420", "radius": 14}, "light": {"board": "#FBEFF1", "key": "#FFFFFF", "mod": "#F6D9DF", "accent": "#E58FA6", "fg": "#5B3A44", "modFg": "#5B3A44", "accentFg": "#FFFFFF", "radius": 14}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "sun", "name": "Sunshine", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#2A1838"], "key": "rgba(255,255,255,0.08)", "mod": "rgba(255,255,255,0.05)", "accent": [0.0, "#FFC94D"], "fg": "#FFE9D2", "modFg": "#FFB86B", "accentFg": "#2A1838", "radius": 16}, "light": {"board": [0.0, "#FFF6E2"], "key": "#FFFDF7", "mod": "#FFE3B3", "accent": [0.0, "#FFC94D"], "fg": "#6B3E12", "modFg": "#6B3E12", "accentFg": "#FFFFFF", "radius": 16}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "sunflowers", "name": "Sunflowers", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#17223A"], "key": "#26302C", "mod": "#2C3B24", "accent": "#F5B800", "fg": "#FFF1C2", "modFg": "#F7BD12", "accentFg": "#1E2A1A", "radius": 14}, "light": {"board": [0.0, "#DFF0FA"], "key": "#FFFDF4", "mod": "#D9E8B8", "accent": "#F5B800", "fg": "#3E3110", "modFg": "#2F4A16", "accentFg": "#3E2A06", "radius": 14}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "swan", "name": "Swan", "origin": "existing", "category": "Existing", "dark": {"board": "#1A1C22", "key": "#23262E", "mod": "#1E2027", "accent": "#E8E6E1", "fg": "#E8E6E1", "modFg": "#E8E6E1", "accentFg": "#1A1C22", "radius": 10}, "light": {"board": "#F8F6F0", "key": "#FFFFFF", "mod": "#F1EEE7", "accent": "#3A3A3A", "fg": "#4A4A4A", "modFg": "#4A4A4A", "accentFg": "#FBF9F4", "radius": 10}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "terminal", "name": "Terminal", "origin": "existing", "category": "Existing", "dark": {"board": "#0C100C", "key": "#111811", "mod": "#0E140E", "accent": "#7CFC9A", "fg": "#7CFC9A", "modFg": "#7CFC9A", "accentFg": "#0C100C", "radius": 2}, "light": null, "note": "In Wisp 2.0.1"}, {"id": "wisp", "name": "Wisp", "origin": "existing", "category": "Existing", "dark": {"board": "#12151B", "key": "#262B35", "mod": "#1B1F27", "accent": "#8FA8FF", "fg": "#E9EDF4", "modFg": "#E9EDF4", "accentFg": "#0E1116", "radius": 10}, "light": {"board": "#ECEEF3", "key": "#FFFFFF", "mod": "#DCE0E8", "accent": "#4F6BED", "fg": "#141821", "modFg": "#141821", "accentFg": "#FFFFFF", "radius": 10}, "note": "In Wisp 2.0.1 (light+dark)"}, {"id": "y2k", "name": "Y2K Desktop", "origin": "existing", "category": "Existing", "dark": {"board": [0.0, "#ECE9D8"], "key": [0.0, "#FFFFFF"], "mod": [0.0, "#E4EEFD"], "accent": [0.0, "#72D172"], "fg": "#1B1B1B", "modFg": "#0A246A", "accentFg": "#FFFFFF", "radius": 4}, "light": null, "note": "In Wisp 2.0.1"}, {"id": "lcars", "name": "Star Trek · LCARS", "origin": "new", "category": "Sci-Fi", "note": "TNG amber, lilac & sky pill console", "dark": {"board": "#050508", "key": "#181822", "mod": "#9999cc", "accent": "#ff9933", "fg": "#ffcc66", "modFg": "#050508", "accentFg": "#050508", "radius": 12}, "light": null}, {"id": "starfleet", "name": "Starfleet Bridge", "origin": "new", "category": "Sci-Fi", "note": "Enterprise slate, blue warp & red alert", "dark": {"board": "#0d1320", "key": "#1a2538", "mod": "#22324d", "accent": "#4da6ff", "fg": "#e8f1ff", "modFg": "#8fb8e8", "accentFg": "#08121f", "radius": 6}, "light": null}, {"id": "gargantua", "name": "Black Hole · Gargantua", "origin": "new", "category": "Sci-Fi", "note": "True void black + glowing accretion gold", "dark": {"board": "#000000", "key": "#0f0d0b", "mod": "#1a140e", "accent": "#ffaa44", "fg": "#fff0d6", "modFg": "#d4a673", "accentFg": "#0b0703", "radius": 8}, "light": null}, {"id": "event-horizon", "name": "Event Horizon", "origin": "new", "category": "Sci-Fi", "note": "Deep singularity violet + white lensing rim", "dark": {"board": "#04020a", "key": "#120c1f", "mod": "#1e1233", "accent": "#c084fc", "fg": "#f3e8ff", "modFg": "#b89ce0", "accentFg": "#090214", "radius": 9}, "light": null}, {"id": "bazinga", "name": "Big Bang · Bazinga", "origin": "new", "category": "Sci-Fi", "note": "Atom navy, Sheldon red & comic yellow", "dark": {"board": "#12172a", "key": "#1f2744", "mod": "#2b355c", "accent": "#ef4444", "fg": "#fef08a", "modFg": "#93c5fd", "accentFg": "#ffffff", "radius": 7}, "light": {"board": "#f6f7fb", "key": "#ffffff", "mod": "#e5e9f5", "accent": "#dc2626", "fg": "#111827", "modFg": "#374151", "accentFg": "#ffffff", "radius": 7}}, {"id": "arrakis", "name": "Dune · Arrakis", "origin": "new", "category": "Sci-Fi", "note": "Spice desert ochre + Fremen blue eyes", "dark": {"board": "#1a140e", "key": "#2b2117", "mod": "#38291b", "accent": "#38bdf8", "fg": "#f7e3c3", "modFg": "#cfa97e", "accentFg": "#061522", "radius": 6}, "light": {"board": "#f4e8d1", "key": "#fff8ea", "mod": "#e8d5b3", "accent": "#0284c7", "fg": "#2b1d0e", "modFg": "#6b4f32", "accentFg": "#ffffff", "radius": 6}}, {"id": "blade-runner", "name": "Blade Runner 2049", "origin": "new", "category": "Sci-Fi", "note": "Rainy Los Angeles orange haze + teal neon", "dark": {"board": "#0e1518", "key": "#172328", "mod": "#213239", "accent": "#fb923c", "fg": "#f5ebe0", "modFg": "#67e8f9", "accentFg": "#170c04", "radius": 5}, "light": null}, {"id": "interstellar", "name": "Interstellar · Endurance", "origin": "new", "category": "Sci-Fi", "note": "Clean orbital white, steel & thruster amber", "dark": {"board": "#0e1116", "key": "#1c2129", "mod": "#28303d", "accent": "#f59e0b", "fg": "#f1f5f9", "modFg": "#94a3b8", "accentFg": "#110a00", "radius": 6}, "light": {"board": "#eef1f5", "key": "#ffffff", "mod": "#dce2ea", "accent": "#d97706", "fg": "#0f172a", "modFg": "#475569", "accentFg": "#ffffff", "radius": 6}}, {"id": "matrix", "name": "The Matrix", "origin": "new", "category": "Sci-Fi", "note": "CRT phosphor green rain on pitch black", "dark": {"board": "#020804", "key": "#06160b", "mod": "#0b2413", "accent": "#00ff66", "fg": "#86ffad", "modFg": "#38d66b", "accentFg": "#011207", "radius": 3}, "light": null}, {"id": "cowboy-bebop", "name": "Cowboy Bebop", "origin": "new", "category": "Sci-Fi", "note": "Jazz noir charcoal + Swordfish II crimson", "dark": {"board": "#121114", "key": "#211e24", "mod": "#2d2833", "accent": "#e11d48", "fg": "#f5f0e6", "modFg": "#f59e0b", "accentFg": "#ffffff", "radius": 6}, "light": null}, {"id": "frieren", "name": "Frieren · Beyond", "origin": "new", "category": "Anime", "note": "Silver elf, sky mana & soft moss meadow", "dark": {"board": "#141b24", "key": "#1f2a38", "mod": "#273547", "accent": "#9be7ff", "fg": "#eef6ff", "modFg": "#a7c4e0", "accentFg": "#0b1926", "radius": 10}, "light": {"board": "#eef4f8", "key": "#ffffff", "mod": "#dce7f0", "accent": "#3b82a6", "fg": "#1e293b", "modFg": "#4b6278", "accentFg": "#ffffff", "radius": 10}}, {"id": "zoltraak", "name": "Frieren · Zoltraak", "origin": "new", "category": "Anime", "note": "Dark night sky + pure magic beam white-gold", "dark": {"board": "#090d16", "key": "#141c2e", "mod": "#1e2942", "accent": "#e0f2fe", "fg": "#f8fafc", "modFg": "#bae6fd", "accentFg": "#081426", "radius": 8}, "light": null}, {"id": "atomic", "name": "Shadow · I Am Atomic", "origin": "new", "category": "Anime", "note": "Void black + piercing nuclear violet surge", "dark": {"board": "#05030a", "key": "#120a21", "mod": "#1d1035", "accent": "#a855f7", "fg": "#f5ebff", "modFg": "#c084fc", "accentFg": "#ffffff", "radius": 6}, "light": null}, {"id": "shadow-garden", "name": "Shadow Garden", "origin": "new", "category": "Anime", "note": "Midnight slime obsidian + royal indigo trim", "dark": {"board": "#0a0c12", "key": "#141824", "mod": "#1c2233", "accent": "#6366f1", "fg": "#e2e8f0", "modFg": "#818cf8", "accentFg": "#ffffff", "radius": 7}, "light": null}, {"id": "code-geass", "name": "Code Geass · Zero", "origin": "new", "category": "Anime", "note": "Imperial black, Geass crimson & gold mask", "dark": {"board": "#0c090e", "key": "#1c131d", "mod": "#291826", "accent": "#f43f5e", "fg": "#fef3c7", "modFg": "#fbbf24", "accentFg": "#ffffff", "radius": 6}, "light": null}, {"id": "lelouch", "name": "Lelouch · Britannia", "origin": "new", "category": "Anime", "note": "Royal purple cape + gleaming gold crest", "dark": {"board": "#120a1f", "key": "#201336", "mod": "#2c1a4a", "accent": "#facc15", "fg": "#f5f3ff", "modFg": "#c4b5fd", "accentFg": "#1c1400", "radius": 8}, "light": null}, {"id": "eva-01", "name": "Evangelion · Unit-01", "origin": "new", "category": "Anime", "note": "Bio-mech violet, berserk neon green & amber", "dark": {"board": "#140d1f", "key": "#231736", "mod": "#311f4d", "accent": "#4ade80", "fg": "#f3e8ff", "modFg": "#fb923c", "accentFg": "#05200e", "radius": 4}, "light": null}, {"id": "edgerunners", "name": "Edgerunners", "origin": "new", "category": "Anime", "note": "Night City acid yellow + magenta glitch", "dark": {"board": "#0e0c18", "key": "#1b172e", "mod": "#262040", "accent": "#facc15", "fg": "#fdf4ff", "modFg": "#e879f9", "accentFg": "#141000", "radius": 4}, "light": null}, {"id": "jjk-domain", "name": "Jujutsu · Infinite Void", "origin": "new", "category": "Anime", "note": "Gojo sapphire glow + stark monochrome", "dark": {"board": "#070b14", "key": "#111827", "mod": "#1a253d", "accent": "#38bdf8", "fg": "#f8fafc", "modFg": "#93c5fd", "accentFg": "#04111c", "radius": 9}, "light": null}, {"id": "solo-leveling", "name": "Solo Leveling", "origin": "new", "category": "Anime", "note": "Shadow monarch black + icy hunter blue", "dark": {"board": "#05080f", "key": "#0d1424", "mod": "#152038", "accent": "#3b82f6", "fg": "#e0f2fe", "modFg": "#60a5fa", "accentFg": "#ffffff", "radius": 6}, "light": null}, {"id": "demon-slayer", "name": "Demon Slayer · Sun", "origin": "new", "category": "Anime", "note": "Hinokami ember orange + forest haori check", "dark": {"board": "#121010", "key": "#211c1b", "mod": "#182b24", "accent": "#f97316", "fg": "#fff7ed", "modFg": "#34d399", "accentFg": "#1a0900", "radius": 8}, "light": null}, {"id": "aot-wings", "name": "Attack on Titan", "origin": "new", "category": "Anime", "note": "Survey Corps slate, leather & sky blue", "dark": {"board": "#16191b", "key": "#24292d", "mod": "#302721", "accent": "#60a5fa", "fg": "#f1f5f9", "modFg": "#d6b89c", "accentFg": "#071626", "radius": 6}, "light": null}, {"id": "ghibli-meadow", "name": "Ghibli · Totoro", "origin": "new", "category": "Anime", "note": "Warm sage forest, cream sky & acorn brown", "dark": {"board": "#152019", "key": "#213026", "mod": "#2c3f32", "accent": "#86efac", "fg": "#f4f7f2", "modFg": "#bbf7d0", "accentFg": "#0b1f12", "radius": 12}, "light": {"board": "#f2f6ee", "key": "#ffffff", "mod": "#dde8d5", "accent": "#4d7c43", "fg": "#1e2a1b", "modFg": "#4c6346", "accentFg": "#ffffff", "radius": 12}}, {"id": "spirited-away", "name": "Spirited Away", "origin": "new", "category": "Anime", "note": "Bathhouse lantern red, jade & twilight", "dark": {"board": "#1b0f14", "key": "#2b1820", "mod": "#3a212b", "accent": "#ef4444", "fg": "#fef3c7", "modFg": "#5eead4", "accentFg": "#ffffff", "radius": 10}, "light": null}, {"id": "catppuccin", "name": "Catppuccin Mocha", "origin": "new", "category": "Dev", "note": "Pastel mauve, peach & cozy espresso dark", "dark": {"board": "#1e1e2e", "key": "#313244", "mod": "#45475a", "accent": "#cba6f7", "fg": "#cdd6f4", "modFg": "#bac2de", "accentFg": "#11111b", "radius": 8}, "light": {"board": "#eff1f5", "key": "#ffffff", "mod": "#ccd0da", "accent": "#8839ef", "fg": "#4c4f69", "modFg": "#5c5f77", "accentFg": "#ffffff", "radius": 8}}, {"id": "tokyo-night", "name": "Tokyo Night", "origin": "new", "category": "Dev", "note": "Neon city dusk blue, lavender & cyan", "dark": {"board": "#1a1b26", "key": "#24283b", "mod": "#2f3549", "accent": "#7aa2f7", "fg": "#c0caf5", "modFg": "#9aa5ce", "accentFg": "#15161e", "radius": 7}, "light": null}, {"id": "dracula", "name": "Dracula", "origin": "new", "category": "Dev", "note": "Classic purple-slate vampire palette", "dark": {"board": "#282a36", "key": "#383a59", "mod": "#44475a", "accent": "#bd93f9", "fg": "#f8f8f2", "modFg": "#ff79c6", "accentFg": "#1e1f29", "radius": 7}, "light": null}, {"id": "nord", "name": "Nord", "origin": "new", "category": "Dev", "note": "Arctic polar night + frost glacier blue", "dark": {"board": "#2e3440", "key": "#3b4252", "mod": "#434c5e", "accent": "#88c0d0", "fg": "#eceff4", "modFg": "#d8dee9", "accentFg": "#2e3440", "radius": 7}, "light": {"board": "#eceff4", "key": "#ffffff", "mod": "#d8dee9", "accent": "#5e81ac", "fg": "#2e3440", "modFg": "#4c566a", "accentFg": "#ffffff", "radius": 7}}, {"id": "gruvbox", "name": "Gruvbox", "origin": "new", "category": "Dev", "note": "Retro warm charcoal, ochre & burnt orange", "dark": {"board": "#1d2021", "key": "#282828", "mod": "#3c3836", "accent": "#fe8019", "fg": "#ebdbb2", "modFg": "#d5c4a1", "accentFg": "#1d2021", "radius": 6}, "light": {"board": "#fbf1c7", "key": "#f2e5bc", "mod": "#ebdbb2", "accent": "#d65d0e", "fg": "#3c3836", "modFg": "#504945", "accentFg": "#ffffff", "radius": 6}}, {"id": "rose-pine", "name": "Rosé Pine", "origin": "new", "category": "Dev", "note": "Muted pine, rosewater & moonlit iris", "dark": {"board": "#191724", "key": "#26233a", "mod": "#312d47", "accent": "#ebbcba", "fg": "#e0def4", "modFg": "#908caa", "accentFg": "#191724", "radius": 9}, "light": {"board": "#faf4ed", "key": "#fffaf3", "mod": "#f2e9e1", "accent": "#d7827e", "fg": "#575279", "modFg": "#797593", "accentFg": "#ffffff", "radius": 9}}, {"id": "kanagawa", "name": "Kanagawa Wave", "origin": "new", "category": "Dev", "note": "Great wave indigo, sumi ink & autumn gold", "dark": {"board": "#1f1f28", "key": "#2a2a37", "mod": "#363646", "accent": "#7e9cd8", "fg": "#dcd7ba", "modFg": "#c8c093", "accentFg": "#16161d", "radius": 7}, "light": null}, {"id": "everforest", "name": "Everforest", "origin": "new", "category": "Dev", "note": "Soft moss green dark for zero eye strain", "dark": {"board": "#272e33", "key": "#323c41", "mod": "#3a464c", "accent": "#a7c080", "fg": "#d3c6aa", "modFg": "#9da9a0", "accentFg": "#1e2326", "radius": 8}, "light": null}, {"id": "one-dark", "name": "One Dark Pro", "origin": "new", "category": "Dev", "note": "Atom classic slate with clean electric blue", "dark": {"board": "#21252b", "key": "#282c34", "mod": "#323842", "accent": "#61afef", "fg": "#abb2bf", "modFg": "#848b98", "accentFg": "#181a1f", "radius": 6}, "light": null}, {"id": "solarized", "name": "Solarized", "origin": "new", "category": "Dev", "note": "Precision teal-navy contrast balance", "dark": {"board": "#002b36", "key": "#073642", "mod": "#0f4754", "accent": "#268bd2", "fg": "#eee8d5", "modFg": "#93a1a1", "accentFg": "#fdf6e3", "radius": 6}, "light": {"board": "#fdf6e3", "key": "#eee8d5", "mod": "#e2dac4", "accent": "#268bd2", "fg": "#073642", "modFg": "#586e75", "accentFg": "#ffffff", "radius": 6}}, {"id": "github-dim", "name": "GitHub Dark Dim", "origin": "new", "category": "Dev", "note": "Low-glare charcoal + crisp Octocat blue", "dark": {"board": "#1c2128", "key": "#22272e", "mod": "#2d333b", "accent": "#539bf5", "fg": "#cdd9e5", "modFg": "#909dab", "accentFg": "#0d1117", "radius": 7}, "light": null}, {"id": "amber-crt", "name": "Amber CRT", "origin": "new", "category": "Dev", "note": "Vintage monochrome P3 amber terminal", "dark": {"board": "#0d0800", "key": "#1c1202", "mod": "#2b1c04", "accent": "#ffb000", "fg": "#ffd57a", "modFg": "#d99200", "accentFg": "#0d0800", "radius": 3}, "light": null}, {"id": "persona-5", "name": "Persona 5", "origin": "new", "category": "Gaming", "note": "Phantom Thief rebel red, stark black & white", "dark": {"board": "#0b0b0b", "key": "#1a1a1a", "mod": "#262626", "accent": "#e60012", "fg": "#ffffff", "modFg": "#f5f5f5", "accentFg": "#ffffff", "radius": 2}, "light": null}, {"id": "hollow-knight", "name": "Hollow Knight", "origin": "new", "category": "Gaming", "note": "Hallownest pale void + soulful white glow", "dark": {"board": "#0c1017", "key": "#18202c", "mod": "#232e3f", "accent": "#dbeafe", "fg": "#f8fafc", "modFg": "#94a3b8", "accentFg": "#0c1017", "radius": 9}, "light": null}, {"id": "elden-ring", "name": "Elden Ring · Erdtree", "origin": "new", "category": "Gaming", "note": "Lands Between ash + shimmering grace gold", "dark": {"board": "#12100b", "key": "#211d14", "mod": "#2e281b", "accent": "#eab308", "fg": "#fef9c3", "modFg": "#d6c58b", "accentFg": "#141002", "radius": 7}, "light": null}, {"id": "portal", "name": "Portal · Aperture", "origin": "new", "category": "Gaming", "note": "Clean test-chamber white, blue & orange", "dark": {"board": "#14171c", "key": "#20252d", "mod": "#2c333e", "accent": "#f97316", "fg": "#f1f5f9", "modFg": "#38bdf8", "accentFg": "#170900", "radius": 6}, "light": {"board": "#f1f3f6", "key": "#ffffff", "mod": "#dce1e8", "accent": "#0ea5e9", "fg": "#111827", "modFg": "#f97316", "accentFg": "#ffffff", "radius": 6}}, {"id": "half-life", "name": "Half-Life · HEV", "origin": "new", "category": "Gaming", "note": "Black Mesa industrial slate + lambda orange", "dark": {"board": "#141414", "key": "#222222", "mod": "#2e2e2e", "accent": "#fb8c00", "fg": "#f5f5f5", "modFg": "#bdbdbd", "accentFg": "#120900", "radius": 4}, "light": null}, {"id": "arcane", "name": "Arcane · Hextech", "origin": "new", "category": "Gaming", "note": "Piltover brass gold + glowing hex cyan", "dark": {"board": "#0c141d", "key": "#152333", "mod": "#1e3247", "accent": "#22d3ee", "fg": "#fef3c7", "modFg": "#eab308", "accentFg": "#04161a", "radius": 8}, "light": null}, {"id": "oled-pure", "name": "OLED Pure", "origin": "new", "category": "Aesthetic", "note": "100% black pixels, crisp hairline gray keys", "dark": {"board": "#000000", "key": "#0b0b0c", "mod": "#141417", "accent": "#ffffff", "fg": "#f4f4f5", "modFg": "#a1a1aa", "accentFg": "#000000", "radius": 9}, "light": null}, {"id": "paper-ink", "name": "Paper & Ink", "origin": "new", "category": "Aesthetic", "note": "E-ink warm ivory + matte fountain-pen black", "dark": {"board": "#181817", "key": "#262523", "mod": "#32312e", "accent": "#e5e3dc", "fg": "#f5f3ec", "modFg": "#b5b2a8", "accentFg": "#181817", "radius": 6}, "light": {"board": "#f4f1ea", "key": "#fcfaf5", "mod": "#e7e2d6", "accent": "#181817", "fg": "#1c1b18", "modFg": "#59554d", "accentFg": "#fcfaf5", "radius": 6}}, {"id": "kyoto-matcha", "name": "Kyoto Matcha", "origin": "new", "category": "Aesthetic", "note": "Stone garden green, cream & bamboo accent", "dark": {"board": "#151c16", "key": "#202b22", "mod": "#2b382d", "accent": "#8ab87a", "fg": "#edf2ea", "modFg": "#a8bfa1", "accentFg": "#0f170f", "radius": 10}, "light": {"board": "#f2f4ee", "key": "#ffffff", "mod": "#dfe6d8", "accent": "#4f7a44", "fg": "#1f291e", "modFg": "#50614c", "accentFg": "#ffffff", "radius": 10}}, {"id": "vaporwave", "name": "Vaporwave", "origin": "new", "category": "Aesthetic", "note": "Outrun sunset pink, cyan & deep dusk plum", "dark": {"board": "#170b29", "key": "#281447", "mod": "#361b5e", "accent": "#ff71ce", "fg": "#fff0fa", "modFg": "#01cdfe", "accentFg": "#170411", "radius": 10}, "light": null}, {"id": "synthwave", "name": "Synthwave 84", "origin": "new", "category": "Aesthetic", "note": "Turbo grid purple + glowing laser coral", "dark": {"board": "#1a1026", "key": "#29193b", "mod": "#37214f", "accent": "#f92aad", "fg": "#fdf2f8", "modFg": "#36f9f6", "accentFg": "#1a0413", "radius": 6}, "light": null}, {"id": "espresso", "name": "Espresso Crema", "origin": "new", "category": "Aesthetic", "note": "Roasted bean dark brown + latte foam keys", "dark": {"board": "#16110e", "key": "#261e19", "mod": "#332821", "accent": "#d4a373", "fg": "#faedcd", "modFg": "#cdb49c", "accentFg": "#1a120b", "radius": 9}, "light": null}, {"id": "arctic-glass", "name": "Arctic Glass", "origin": "new", "category": "Aesthetic", "note": "Crisp frosted blue-white minimal surface", "dark": {"board": "#0b1220", "key": "#162033", "mod": "#1e2c45", "accent": "#7dd3fc", "fg": "#f0f9ff", "modFg": "#93c5fd", "accentFg": "#061324", "radius": 11}, "light": {"board": "#eaf2fb", "key": "#ffffff", "mod": "#d5e3f3", "accent": "#0284c7", "fg": "#0f172a", "modFg": "#475569", "accentFg": "#ffffff", "radius": 11}}, {"id": "terracotta", "name": "Terracotta Clay", "origin": "new", "category": "Aesthetic", "note": "Warm desert clay, linen & deep olive ink", "dark": {"board": "#1c1411", "key": "#2c201b", "mod": "#3b2b24", "accent": "#e07a5f", "fg": "#f4f1de", "modFg": "#d4b2a7", "accentFg": "#1a0b07", "radius": 10}, "light": {"board": "#f7f1ea", "key": "#ffffff", "mod": "#e9ddd1", "accent": "#c85a3a", "fg": "#2b211c", "modFg": "#6c584e", "accentFg": "#ffffff", "radius": 10}}];
+const STORE = 'wisp_theme_picks_v1';
+const CATS = ['All','Existing','New','Sci-Fi','Anime','Dev','Gaming','Aesthetic'];
+let cat = 'All', preview = 'dark', query = '';
+
+// Default: keep all 30 existing themes, check none of the 50 new until user picks (or restores from localStorage)
+let kept = new Set(JSON.parse(localStorage.getItem(STORE) || 'null') || THEMES.filter(t => t.origin === 'existing').map(t => t.id));
+function save() { localStorage.setItem(STORE, JSON.stringify([...kept])); }
+
+const rows = [
+  ['q','w','e','r','t','y','u','i','o','p'],
+  ['a','s','d','f','g','h','j','k','l'],
+  ['⇧','z','x','c','v','b','n','m','⌫'],
+  ['?123',',','space','.','↵']
+];
+
+function filtered() {
+  return THEMES.filter(t => {
+    if (cat === 'Existing' && t.origin !== 'existing') return false;
+    if (cat === 'New' && t.origin !== 'new') return false;
+    if (!['All','Existing','New'].includes(cat) && t.category !== cat) return false;
+    if (query) {
+      const s = (t.name + ' ' + t.id + ' ' + t.category + ' ' + t.note).toLowerCase();
+      if (!s.includes(query)) return false;
+    }
+    return true;
+  });
+}
+
+function renderFilters() {
+  const el = document.getElementById('filters');
+  el.innerHTML = CATS.map(c => `<button class="pill ${cat===c?'active':''}" data-c="${c}">${c}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { cat = b.dataset.c; render(); });
+}
+
+function renderStats() {
+  const exKept = THEMES.filter(t => t.origin === 'existing' && kept.has(t.id)).length;
+  const exRm = 30 - exKept;
+  const newKept = THEMES.filter(t => t.origin === 'new' && kept.has(t.id)).length;
+  document.getElementById('stats').innerHTML = `
+    <span class="badge b-ex">Existing kept: ${exKept}/30</span>
+    <span class="badge b-rm">Existing remove: ${exRm}</span>
+    <span class="badge b-new">New added: ${newKept}/50</span>
+    <span>Total final themes: <b>${exKept + newKept}</b></span>
+    <span style="margin-left:auto">Saved locally automatically</span>
+  `;
+}
+
+function keyRowHtml(look, r) {
+  return `<div class="row">${r.map(ch => {
+    const isMod = ch==='⇧'||ch==='⌫'||ch==='?123'||ch===','||ch==='.';
+    const isSpace = ch==='space';
+    const isEnter = ch==='↵';
+    const bg = isEnter ? look.accent : (isMod ? look.mod : look.key);
+    const fg = isEnter ? look.accentFg : (isMod ? look.modFg : look.fg);
+    const cls = isEnter ? 'k enter' : isSpace ? 'k space' : isMod ? 'k mod' : 'k';
+    return `<div class="${cls}" style="background:${bg};color:${fg};border-radius:${look.radius}px">${isSpace ? 'wisp' : ch}</div>`;
+  }).join('')}</div>`;
+}
+
+function render() {
+  renderFilters();
+  renderStats();
+  const list = filtered();
+  const grid = document.getElementById('grid');
+  grid.innerHTML = list.map(t => {
+    const look = (preview === 'light' && t.light) ? t.light : t.dark;
+    const isKept = kept.has(t.id);
+    const cls = isKept ? 'card kept' : (t.origin === 'existing' ? 'card removed' : 'card');
+    const tag = t.origin === 'existing' ? '<span class="badge b-ex">Existing</span>' : `<span class="badge b-new">${t.category}</span>`;
+    const label = t.origin === 'existing' ? (isKept ? 'Keep' : 'Remove') : (isKept ? 'Add' : 'Skip');
+    return `<article class="${cls}" data-id="${t.id}">
+      <div class="kb" style="background:${look.board}">
+        ${rows.map(r => keyRowHtml(look, r)).join('')}
+      </div>
+      <div class="meta">
+        <div>
+          <div class="title">${t.name} ${tag}</div>
+          <div class="note">${t.note}${t.light ? ' · dual mode' : ''}</div>
+        </div>
+        <label class="check">
+          <input type="checkbox" ${isKept ? 'checked' : ''} data-id="${t.id}" />
+          <span>${label}</span>
+        </label>
+      </div>
+    </article>`;
+  }).join('');
+  grid.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.onchange = () => {
+      if (cb.checked) kept.add(cb.dataset.id); else kept.delete(cb.dataset.id);
+      save(); render();
+    };
+  });
+}
+
+document.getElementById('q').oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
+document.getElementById('modeBtn').onclick = e => {
+  preview = preview === 'dark' ? 'light' : 'dark';
+  e.target.textContent = 'Preview: ' + (preview === 'dark' ? 'Dark' : 'Light');
+  render();
+};
+document.getElementById('keepAllNew').onclick = () => { filtered().forEach(t => kept.add(t.id)); save(); render(); };
+document.getElementById('clearShown').onclick = () => { filtered().forEach(t => kept.delete(t.id)); save(); render(); };
+
+function buildExport() {
+  return JSON.stringify({
+    keep_existing: THEMES.filter(t => t.origin === 'existing' && kept.has(t.id)).map(t => t.id),
+    remove_existing: THEMES.filter(t => t.origin === 'existing' && !kept.has(t.id)).map(t => t.id),
+    add_new: THEMES.filter(t => t.origin === 'new' && kept.has(t.id)).map(t => ({ id: t.id, name: t.name, category: t.category })),
+  }, null, 2);
+}
+
+const dlg = document.getElementById('dlg');
+document.getElementById('exportBtn').onclick = () => {
+  document.getElementById('out').value = buildExport();
+  dlg.showModal();
+};
+document.getElementById('copyBtn').onclick = async () => {
+  await navigator.clipboard.writeText(document.getElementById('out').value);
+  document.getElementById('copyBtn').textContent = 'Copied!';
+  setTimeout(() => document.getElementById('copyBtn').textContent = 'Copy', 1400);
+};
+document.getElementById('dlBtn').onclick = () => {
+  const blob = new Blob([document.getElementById('out').value], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'wisp-theme-selection.json';
+  a.click();
+};
+document.getElementById('closeBtn').onclick = () => dlg.close();
+
+render();
+</script>
+</body>
+</html>

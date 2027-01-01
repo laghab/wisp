@@ -649,7 +649,7 @@ class WispIme : InputMethodService() {
             VoiceController.Phase.LISTENING -> "Listening… tap mic to finish"
             else -> null
         }
-        bar?.setVoice(vc.isActive, vc.partial, message)
+        bar?.setVoice(vc.isActive, vc.partial, message, vc.level)
         host?.keepScreenOn = vc.isActive
     }
 

@@ -82,10 +82,19 @@ class SuggestionBarView(context: Context, private val palette: Palette = Palette
     private var voiceActive = false
     private var voiceText = ""
     private var voiceMessage: String? = null
+    private var voiceLevel = 0f
+    private var waveBars = FloatArray(11) { 0.18f }
+    private var pressedSlot = NONE              // NONE, GRID, MIC, PASTE, PASTE_CLOSE, or 0..N
+    private var downX = 0f
+    private var downY = 0f
 
     /** [active]: the microphone is open; [text]: what has been recognised so far; [message]: a status or problem to show instead of text. */
-    fun setVoice(active: Boolean, text: String, message: String?) {
-        if (voiceActive == active && voiceText == text && voiceMessage == message) return
+    fun setVoice(active: Boolean, text: String, message: String?, level: Float = 0f) {
+        voiceLevel = level
+        if (voiceActive == active && voiceText == text && voiceMessage == message) {
+            if (active) invalidate()
+            return
+        }
         voiceActive = active; voiceText = text; voiceMessage = message
         invalidate()
     }
@@ -127,7 +136,16 @@ class SuggestionBarView(context: Context, private val palette: Palette = Palette
         if (voiceActive || voiceMessage != null) { drawTranscript(c); return }
         val words = composing && !toolsOverGuesses && !pasteShown
         val left = if (words && !predicting) 4f * d else 4f * d + cell
-        if (!words || predicting) Icons.draw(c, Icons.Icon.GRID, 4f * d + cell / 2f, height / 2f, 20f * d, if (showMore && !words) palette.accent else ink)
+        if (!words || predicting) {
+            if (pressedSlot == GRID) {
+                fill.color = palette.accent; fill.alpha = 38
+                c.drawRoundRect(4f * d + 2f * d, height / 2f - 18f * d, 4f * d + cell - 2f * d, height / 2f + 18f * d, 12f * d, 12f * d, fill)
+                fill.alpha = 255
+            }
+            Icons.draw(c, Icons.Icon.GRID, 4f * d + cell / 2f, height / 2f, 20f * d, if (showMore && !words) palette.accent else ink)
+            // Subtle divider separating the mode toggle from the shortcuts/suggestions
+            c.drawLine(left, height / 2f - 10f * d, left, height / 2f + 10f * d, line)
+        }
         val x0 = left; val x1 = width - micArea
         val fm = text.fontMetrics
         val y = height / 2f - (fm.ascent + fm.descent) / 2f
@@ -160,25 +178,64 @@ class SuggestionBarView(context: Context, private val palette: Palette = Palette
         if (r.isEmpty()) return
         val cw = (x1 - x0) / r.size
         for ((i, tool) in r.withIndex()) {
+            val l = x0 + i * cw + 2f * d
+            val rr = x0 + (i + 1) * cw - 2f * d
             val cx = x0 + i * cw + cw / 2f
             val active = tool == Tool.INCOGNITO && incognito
-            if (active) { fill.color = palette.accent; fill.alpha = 46; c.drawCircle(cx, height / 2f, 19f * d, fill); fill.alpha = 255 }      // the toggle is on: a soft disc under the mask
+            val pressed = pressedSlot == i
+            if (pressed || active) {
+                fill.color = if (active) palette.accent else ink
+                fill.alpha = if (pressed) 42 else 36
+                c.drawRoundRect(l, height / 2f - 18f * d, rr, height / 2f + 18f * d, 12f * d, 12f * d, fill)
+                fill.alpha = 255
+            }
             val col = if (active) palette.accent else if (tool == Tool.REWRITE) 0xFFFFB86B.toInt() else ink
-            Icons.draw(c, tool.icon, cx, height / 2f, 21f * d, col)
+            Icons.draw(c, tool.icon, cx, height / 2f, 20f * d, col)
         }
     }
 
-    /** The words so far: confirmed ones solid, the last three (still changing) dimmer; a long dictation keeps its newest words in view. */
+    /** Wispr Flow-style live reactive waveform while recording, or status text while transcribing/polishing. */
     private fun drawTranscript(c: Canvas) {
         val d = density
-        val y = height / 2f - (text.fontMetrics.ascent + text.fontMetrics.descent) / 2f
+        val cy = height / 2f
+        val y = cy - (text.fontMetrics.ascent + text.fontMetrics.descent) / 2f
         var x = 14f * d
-        if (voiceActive) { fill.color = app.wisp.keyboard.style.Brand.RECORDING; c.drawCircle(x + 3.5f * d, height / 2f, 3.5f * d, fill); x += 18f * d }
+        if (voiceActive) {
+            fill.color = app.wisp.keyboard.style.Brand.RECORDING
+            c.drawCircle(x + 3.5f * d, cy, 3.5f * d, fill)
+            x += 14f * d
+        }
+        val isListeningOnly = voiceActive && voiceText.isBlank() && (voiceMessage == null || voiceMessage!!.startsWith("Listening"))
+        if (isListeningOnly) {
+            // Animate 11 smooth bars reactive to voiceLevel
+            val now = SystemClock.uptimeMillis() / 90.0
+            val barW = 3f * d
+            val gap = 3.5f * d
+            val amp = voiceLevel.coerceIn(0.08f, 1f)
+            fill.color = palette.accent
+            for (i in waveBars.indices) {
+                val centerWeight = 1f - kotlin.math.abs(i - waveBars.size / 2f) / (waveBars.size / 2f + 0.5f)
+                val wave = (0.35 + 0.65 * kotlin.math.abs(kotlin.math.sin(now + i * 0.55))).toFloat()
+                val target = (0.16f + 0.84f * amp * centerWeight * wave).coerceIn(0.14f, 1f)
+                waveBars[i] += (target - waveBars[i]) * 0.45f
+                val h = (6f + waveBars[i] * 22f) * d
+                val bx = x + i * (barW + gap)
+                c.drawRoundRect(bx, cy - h / 2f, bx + barW, cy + h / 2f, barW / 2f, barW / 2f, fill)
+            }
+            x += waveBars.size * (barW + gap) + 10f * d
+            text.textAlign = Paint.Align.LEFT
+            text.color = ink; text.alpha = 185
+            val room = width - micArea - x - 6f * d
+            c.drawText(ellipsize("Listening…", room), x, y, text)
+            text.alpha = 255; text.textAlign = Paint.Align.CENTER
+            postInvalidateOnAnimation()
+            return
+        }
         val room = width - micArea - x - 8f * d
         text.textAlign = Paint.Align.LEFT
         val message = voiceMessage
         if (voiceText.isBlank() || message != null) {
-            text.color = if (message != null && !voiceActive) palette.accent else ink; text.alpha = 200
+            text.color = if (message != null && !voiceActive) palette.accent else ink; text.alpha = 210
             c.drawText(ellipsize(message ?: "Listening…", room), x, y, text)
         } else {
             val words = voiceText.trim()
@@ -222,31 +279,73 @@ class SuggestionBarView(context: Context, private val palette: Palette = Palette
         return s.substring(0, n) + "…"
     }
 
-    private var micPressed = false
+    private fun hitSlot(x: Float): Int {
+        if (x >= width - micArea) return if (micEnabled) MIC else NONE
+        val words = composing && !toolsOverGuesses && !pasteShown
+        val x0 = if (words && !predicting) 4f * density else 4f * density + cell
+        if (x < x0) return if (words && !predicting) NONE else GRID
+        if (pasteShown) return if (x > width - micArea - 42f * density) PASTE_CLOSE else PASTE
+        if (words) {
+            val i = ((x - x0) / ((width - micArea - x0) / 3f)).toInt().coerceIn(0, 2)
+            return if (items.getOrNull(i)?.text?.isNotEmpty() == true) i else NONE
+        }
+        val r = row()
+        if (r.isEmpty()) return NONE
+        return ((x - x0) / ((width - micArea - x0) / r.size)).toInt().coerceIn(0, r.size - 1)
+    }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN && e.x >= width - micArea && micEnabled) { micPressed = true; return true }
-        if (micPressed && (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)) { micPressed = false; if (e.actionMasked == MotionEvent.ACTION_UP) listener?.onMic(); return true }
-        if (micPressed) return true
-        if (e.actionMasked == MotionEvent.ACTION_UP) {
-            if (e.x >= width - micArea) return true
-            val words = composing && !toolsOverGuesses && !pasteShown
-            val x0 = if (words && !predicting) 4f * density else 4f * density + cell
-            if (words && e.x < x0) { toolsOverGuesses = true; showMore = false; invalidate(); return true }      // the grid button beside the guesses: back to the tools
-            if (words) {
-                val i = ((e.x - x0) / ((width - micArea - x0) / 3f)).toInt().coerceIn(0, 2)
-                if (items.getOrNull(i)?.text?.isNotEmpty() == true) listener?.onSuggestion(i)
-                return true
+        val slop = 18f * density
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x; downY = e.y
+                pressedSlot = hitSlot(e.x)
+                invalidate()
             }
-            if (e.x < x0) { showMore = !showMore; invalidate(); return true }
-            if (pasteShown) { if (e.x > width - micArea - 42f * density) listener?.onPasteDismissed() else listener?.onPaste(); return true }
-            val r = row()
-            if (r.isEmpty()) return true
-            val i = ((e.x - x0) / ((width - micArea - x0) / r.size)).toInt().coerceIn(0, r.size - 1)
-            listener?.onTool(r[i])
+            MotionEvent.ACTION_MOVE -> {
+                if (pressedSlot != NONE) {
+                    val moved = kotlin.math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > slop
+                    if (moved || hitSlot(e.x) != pressedSlot) {
+                        pressedSlot = NONE
+                        invalidate()
+                    }
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pressedSlot = NONE
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> {
+                val slot = pressedSlot
+                pressedSlot = NONE
+                invalidate()
+                if (slot == NONE) return true
+                val words = composing && !toolsOverGuesses && !pasteShown
+                when (slot) {
+                    MIC -> listener?.onMic()
+                    GRID -> {
+                        if (words) { toolsOverGuesses = true; showMore = false }
+                        else showMore = !showMore
+                        invalidate()
+                    }
+                    PASTE -> listener?.onPaste()
+                    PASTE_CLOSE -> listener?.onPasteDismissed()
+                    else -> {
+                        if (words) listener?.onSuggestion(slot)
+                        else row().getOrNull(slot)?.let { listener?.onTool(it) }
+                    }
+                }
+            }
         }
         return true
     }
 
-    companion object { const val HEIGHT_DP = 48f }
+    companion object {
+        const val HEIGHT_DP = 48f
+        private const val NONE = -1
+        private const val GRID = -2
+        private const val MIC = -3
+        private const val PASTE = -4
+        private const val PASTE_CLOSE = -5
+    }
 }

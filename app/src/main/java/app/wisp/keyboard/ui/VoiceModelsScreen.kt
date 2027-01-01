@@ -32,15 +32,26 @@ fun VoiceModelsScreen(modifier: Modifier = Modifier) {
     var whisperPrompt by remember { mutableStateOf(GroqSettings.whisperPrompt(context)) }
     var systemPrompt by remember { mutableStateOf(GroqSettings.systemPrompt(context)) }
 
+    val stats = remember { app.wisp.keyboard.voice.DictationStats.summary(context) }
+
     Column(
         modifier
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Section("Dictation insights", Icons.Icon.BOLT) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InsightBox("${stats.totalWords}", "words\ndictated", Modifier.weight(1f).fillMaxHeight())
+                InsightBox(if (stats.avgWpm > 0) "${stats.avgWpm}" else "—", "avg\nWPM", Modifier.weight(1f).fillMaxHeight())
+                InsightBox("${stats.minutesSaved}m", "saved\nvs typing", Modifier.weight(1f).fillMaxHeight())
+                InsightBox("${stats.streakDays}d", "daily\nstreak", Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+
         Section("Groq API key", Icons.Icon.LOCK) {
             Text(
-                if (hasKey) "Key saved and encrypted with Android Keystore. Left out of backups."
+                if (hasKey) "Key saved and encrypted with Android Keystore. Powers both Dictation and AI Rewrite. Left out of backups."
                 else "Fast cloud dictation with Groq Whisper — no 100+ MB local model, minimal battery use.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -153,6 +164,20 @@ fun VoiceModelsScreen(modifier: Modifier = Modifier) {
                 GroqSettings.setWhisperPrompt(context, "")
                 GroqSettings.setSystemPrompt(context, "")
             }) { Text("Reset to FlowDictate defaults") }
+        }
+    }
+}
+
+@Composable
+private fun InsightBox(value: String, caption: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+            Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
