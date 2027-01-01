@@ -93,7 +93,7 @@ fun HomeScreen(onOpen: (Target) -> Unit, modifier: Modifier = Modifier) {
     val tiles = listOf(
         Tile("Dictation", "Groq key, cleanup & app rules", Target.Screen(SettingsIndex.VOICE), Color(0xFF2A2418), Color(0xFFFFB86B), Icons.Icon.SPARKLE),
         Tile("Typing", "Glide, gestures, autocorrect, shortcuts", Target.Screen(SettingsIndex.TYPING), Color(0xFF1A2033), Color(0xFFB5C5FF), Icons.Icon.KEYBOARD),
-        Tile("Themes", "Curated themes, light and dark", Target.Screen(SettingsIndex.LOOK), Color(0xFF2A1F33), Color(0xFFD9B5FF), Icons.Icon.THEME),
+        Tile("Themes", "Thirty themes, light and dark", Target.Screen(SettingsIndex.LOOK), Color(0xFF2A1F33), Color(0xFFD9B5FF), Icons.Icon.THEME),
         Tile("Layouts", "Keys, long-press characters, toolbar", Target.Screen(SettingsIndex.LAYOUTS), Color(0xFF13201B), Color(0xFF6FD3A6), Icons.Icon.GRID),
         Tile("Feedback", "Vibration and key sounds", Target.Screen(SettingsIndex.FEEDBACK), Color(0xFF1B2433), Color(0xFF8FB0E8), Icons.Icon.VIBRATE),
         Tile("Position and size", "Set on the keyboard itself", Target.Screen(SettingsIndex.SIZE), Color(0xFF241B33), Color(0xFFB59BE8), Icons.Icon.CROP),

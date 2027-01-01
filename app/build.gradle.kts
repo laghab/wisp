@@ -13,8 +13,8 @@ android {
         applicationId = "app.wisp.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.0.0"
+        versionCode = 11
+        versionName = "2.0.1"
     }
 
     buildTypes {
