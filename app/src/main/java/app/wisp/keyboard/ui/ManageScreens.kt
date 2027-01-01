@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -203,25 +204,35 @@ fun BackupScreen(modifier: Modifier = Modifier) {
 }
 
 /** The letter arrangement for every Latin-script language, with a preview of the top row. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LetterLayoutPicker() {
     val context = LocalContext.current
     var style by remember { mutableStateOf(app.wisp.keyboard.style.KeyboardStyle.load(context)) }
     Section("Letter layout", Icons.Icon.KEYBOARD) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (o in app.wisp.keyboard.kbd.LetterLayouts.all) {
-                val on = style.layout == o.id
-                Card(
-                    onClick = { style = style.copy(layout = o.id).also { it.save(context) } },
-                    colors = CardDefaults.cardColors(containerColor = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
-                    border = androidx.compose.foundation.BorderStroke(1.5.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.width(104.dp).semantics { stateDescription = if (on) "Selected" else "Not selected" },
-                ) {
-                    Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(o.preview, style = MaterialTheme.typography.labelMedium, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        Text(o.name, style = MaterialTheme.typography.titleMedium)
+        val columns = 3
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            app.wisp.keyboard.kbd.LetterLayouts.all.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (o in row) {
+                        val on = style.layout == o.id
+                        Surface(
+                            onClick = { style = style.copy(layout = o.id).also { it.save(context) } },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f).fillMaxHeight().semantics { stateDescription = if (on) "Selected" else "Not selected" },
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                            ) {
+                                Text(o.preview, style = MaterialTheme.typography.labelMedium, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text(o.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            }
+                        }
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

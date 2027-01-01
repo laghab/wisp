@@ -7,7 +7,6 @@ kotlin = "2.2.20"
 coreKtx = "1.17.0"
 autofill = "1.1.0"
 junit = "4.13.2"
-commonsCompress = "1.28.0"
 json = "20240303"
 
 [libraries]
@@ -22,7 +21,6 @@ androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lif
 androidx-autofill = { group = "androidx.autofill", name = "autofill", version.ref = "autofill" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 json = { group = "org.json", name = "json", version.ref = "json" }
-commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

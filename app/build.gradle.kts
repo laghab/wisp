@@ -13,8 +13,8 @@ android {
         applicationId = "app.wisp.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.0.7"
+        versionCode = 10
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -90,8 +90,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation(libs.commons.compress)  // reads the speech models' .tar.bz2 archives
-    implementation(project(":net"))      // the only code that may use the network
+    implementation(project(":net"))      // Groq dictation + optional Rewrite
     testImplementation(libs.junit)
     testImplementation(libs.json) // org.json for JVM tests; Android provides it at runtime
 }

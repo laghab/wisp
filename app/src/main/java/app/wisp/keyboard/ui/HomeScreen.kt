@@ -40,7 +40,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import app.wisp.keyboard.BuildConfig
 import app.wisp.keyboard.gesture.GlideStats
 import app.wisp.keyboard.style.KeyboardStyle
-import app.wisp.keyboard.voice.model.ModelStore
+import app.wisp.keyboard.voice.GroqSettings
 import kotlinx.coroutines.delay
 
 internal fun isEnabled(context: Context): Boolean =
@@ -87,18 +87,19 @@ fun HomeScreen(onOpen: (Target) -> Unit, modifier: Modifier = Modifier) {
     var style by remember { mutableStateOf(KeyboardStyle.load(context)) }
     fun edit(change: (KeyboardStyle) -> KeyboardStyle) { style = change(style).also { it.save(context) } }
     val glided = remember { GlideStats.thisWeek(context) }
-    val voice = remember { ModelStore(context).active() }
-    val primary = MaterialTheme.colorScheme.primary; val amber = MaterialTheme.colorScheme.secondary; val green = MaterialTheme.colorScheme.tertiary
+    val hasGroqKey = remember { GroqSettings.hasKey(context) }
+    val groqModel = remember { GroqSettings.whisperModel(context) }
+    val amber = MaterialTheme.colorScheme.secondary; val green = MaterialTheme.colorScheme.tertiary
     val tiles = listOf(
+        Tile("Dictation", "Groq key, cleanup & app rules", Target.Screen(SettingsIndex.VOICE), Color(0xFF2A2418), Color(0xFFFFB86B), Icons.Icon.SPARKLE),
         Tile("Typing", "Glide, gestures, autocorrect, shortcuts", Target.Screen(SettingsIndex.TYPING), Color(0xFF1A2033), Color(0xFFB5C5FF), Icons.Icon.KEYBOARD),
-        Tile("Themes", "Thirty themes, light and dark", Target.Screen(SettingsIndex.LOOK), Color(0xFF2A1F33), Color(0xFFD9B5FF), Icons.Icon.THEME),
+        Tile("Themes", "Curated themes, light and dark", Target.Screen(SettingsIndex.LOOK), Color(0xFF2A1F33), Color(0xFFD9B5FF), Icons.Icon.THEME),
         Tile("Layouts", "Keys, long-press characters, toolbar", Target.Screen(SettingsIndex.LAYOUTS), Color(0xFF13201B), Color(0xFF6FD3A6), Icons.Icon.GRID),
-        Tile("Models", "Speech and writing assistant, on this phone", Target.Screen(SettingsIndex.VOICE), Color(0xFF2A2418), Color(0xFFFFB86B), Icons.Icon.SPARKLE),
+        Tile("Feedback", "Vibration and key sounds", Target.Screen(SettingsIndex.FEEDBACK), Color(0xFF1B2433), Color(0xFF8FB0E8), Icons.Icon.VIBRATE),
+        Tile("Position and size", "Set on the keyboard itself", Target.Screen(SettingsIndex.SIZE), Color(0xFF241B33), Color(0xFFB59BE8), Icons.Icon.CROP),
         Tile("Learned data", "See, remove, export or erase", Target.Open(app.wisp.keyboard.personal.LearnedDataActivity::class.java), Color(0xFF1B2A2E), Color(0xFF8FD6E8), Icons.Icon.DATABASE),
         Tile("Backup", "To a folder you choose", Target.Screen(SettingsIndex.BACKUP), Color(0xFF2E2A1B), Color(0xFFE8D68F), Icons.Icon.ARCHIVE),
         Tile("Practice swiping", "A few minutes teaches Wisp your style", Target.Open(app.wisp.keyboard.training.GestureTrainingActivity::class.java), Color(0xFF2E1B22), Color(0xFFF28DB0), Icons.Icon.SWIPE),
-        Tile("Feedback", "Vibration and key sounds", Target.Screen(SettingsIndex.FEEDBACK), Color(0xFF1B2433), Color(0xFF8FB0E8), Icons.Icon.VIBRATE),
-        Tile("Position and size", "Set on the keyboard itself", Target.Screen(SettingsIndex.SIZE), Color(0xFF241B33), Color(0xFFB59BE8), Icons.Icon.CROP),
         Tile("Privacy", "What Wisp stores, and what it never does", Target.Screen(SettingsIndex.ABOUT), Color(0xFF13201B), Color(0xFF6FD3A6), Icons.Icon.SHIELD),
     )
     LazyColumn(modifier, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -118,10 +119,10 @@ fun HomeScreen(onOpen: (Target) -> Unit, modifier: Modifier = Modifier) {
                         Text(when { ok -> "Wisp is your keyboard"; enabled -> "Wisp is on. Choose it to type with it"; else -> "Wisp is not turned on yet" }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Stat("$glided", "words glided this week", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        Stat(voice?.name?.removePrefix("Whisper ")?.removePrefix("Moonshine ")?.removePrefix("Parakeet ") ?: "None", if (voice != null) "voice model ready" else "no voice model yet", amber, Modifier.weight(1f))
-                        Stat("0 KB", "sent off this phone", green, Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Stat("$glided", "words glided\nthis week", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f).fillMaxHeight())
+                        Stat(if (hasGroqKey) (if (groqModel.contains("turbo")) "Turbo" else "Large v3") else "No key", if (hasGroqKey) "Groq dictation\nready" else "tap Dictation\nto add key", amber, Modifier.weight(1f).fillMaxHeight())
+                        Stat("Local", "typing never\nleaves phone", green, Modifier.weight(1f).fillMaxHeight())
                     }
                     var test by remember { mutableStateOf("") }
                     OutlinedTextField(test, { test = it }, Modifier.fillMaxWidth(), label = { Text("Test area") }, placeholder = { Text("Type or glide here to try your settings") }, singleLine = true, shape = RoundedCornerShape(12.dp))
@@ -143,8 +144,8 @@ fun HomeScreen(onOpen: (Target) -> Unit, modifier: Modifier = Modifier) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 tiles.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (t in pair) TileCard(t, Modifier.weight(1f)) { onOpen(t.target) }
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (t in pair) TileCard(t, Modifier.weight(1f).fillMaxHeight()) { onOpen(t.target) }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
@@ -178,11 +179,24 @@ private fun Quick(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun TileCard(t: Tile, modifier: Modifier, onClick: () -> Unit) {
-    Card(onClick, modifier.heightIn(min = 124.dp), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(t.chip), contentAlignment = Alignment.Center) { WispIcon(t.icon, t.ink, 22.dp) }
-            Text(t.title, style = MaterialTheme.typography.titleMedium)
-            Text(t.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 128.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(t.chip), contentAlignment = Alignment.Center) {
+                WispIcon(t.icon, t.ink, 20.dp)
+            }
+            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(t.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -194,7 +208,7 @@ private fun TileCard(t: Tile, modifier: Modifier, onClick: () -> Unit) {
 fun WelcomeScreen(onDone: () -> Unit, onOpen: (Target) -> Unit = {}, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val (enabled, selected) = rememberSetupState()
-    val hasModel = remember(enabled, selected) { ModelStore(context).active() != null }
+    val hasModel = remember(enabled, selected) { GroqSettings.hasKey(context) }
     // The step to work on now is the first one not done.
     val current = when { !enabled -> 1; !selected -> 2; else -> 3 }
     Column(modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -203,23 +217,23 @@ fun WelcomeScreen(onDone: () -> Unit, onOpen: (Target) -> Unit = {}, modifier: M
             Text("Wisp", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             Text("Step $current of 3", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(when (current) { 1 -> "Turn Wisp on"; 2 -> "Switch to Wisp"; else -> "Add a voice model" }, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        Text(when (current) { 1 -> "Turn Wisp on"; 2 -> "Switch to Wisp"; else -> "Add your Groq key" }, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         Text(when (current) {
-            1 -> "Android keeps a list of keyboards. Switch Wisp on in it. Nothing you type is sent anywhere: Wisp has no internet permission for typing."
+            1 -> "Android keeps a list of keyboards. Switch Wisp on in it. What you type stays on this phone."
             2 -> "Choose Wisp as the keyboard you type with. You can switch back any time with the globe key."
-            else -> "Voice typing runs on this phone, so it needs a small model. Pick one under Models. You can also skip this and add one later."
+            else -> "Dictation uses your Groq API key for fast Whisper transcription and FlowDictate cleanup — zero heavy local model or battery drain."
         }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StepRow(1, "Turn Wisp on", "In Android's keyboard list", enabled, current == 1)
             StepRow(2, "Choose Wisp as your keyboard", "The keyboard picker", selected, current == 2)
-            StepRow(3, "Download a voice model (optional)", "Voice typing runs on the phone", hasModel, current == 3)
+            StepRow(3, "Add your Groq API key (optional)", "Fast cloud dictation with cleanup", hasModel, current == 3)
         }
         Spacer(Modifier.weight(1f))
         when (current) {
             1 -> Button({ context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }, Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Open keyboard list") }
             2 -> Button({ context.getSystemService(InputMethodManager::class.java).showInputMethodPicker() }, Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Choose keyboard") }
             else -> {
-                if (!hasModel) Button({ onDone(); onOpen(Target.Screen(SettingsIndex.VOICE)) }, Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Choose a model") }
+                if (!hasModel) Button({ onDone(); onOpen(Target.Screen(SettingsIndex.VOICE)) }, Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Open Dictation settings") }
                 TextButton(onDone, Modifier.fillMaxWidth()) { Text(if (hasModel) "Start using Wisp" else "Skip for now") }
             }
         }
@@ -254,14 +268,14 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             Text("Everything, unless you switch Rewrite on. The words Wisp learns, how you swipe, your settings, and any speech models stay here, and Wisp has no analytics, ads or crash reporting.", style = MaterialTheme.typography.bodyMedium)
         }
         Section("What Wisp can do on the network", Icons.Icon.GLOBE) {
-            Text("Two things, both off until you turn them on. Download speech models and updates, from the Downloads tab, from the servers listed there. And Rewrite (under Typing): when you open it, the text you chose to rewrite goes to the provider you set up, with your own key. Nothing is sent while you type or dictate.", style = MaterialTheme.typography.bodyMedium)
+            Text("Dictation and Rewrite use your own API keys (stored encrypted in Android Keystore, never included in backups). Dictation sends audio directly to Groq only when you tap the mic; Rewrite sends selected text only when you open it. Typing stays 100% on-device.", style = MaterialTheme.typography.bodyMedium)
         }
         Section("Permissions", Icons.Icon.LOCK) {
-            Text("Microphone (only when you use voice typing), notifications (only to show a download), and installing updates (only when you ask). No contacts, location or storage.", style = MaterialTheme.typography.bodyMedium)
+            Text("Microphone (only when you tap the mic for dictation), internet (for Groq dictation and optional Rewrite), and vibration. No contacts, location, or storage.", style = MaterialTheme.typography.bodyMedium)
         }
         Section("Your control", Icons.Icon.SLIDERS) {
-            Text("See and erase what Wisp learned under “What Wisp learned”. Password fields, private mode and apps you exclude are never learned from. Audio is never kept.", style = MaterialTheme.typography.bodyMedium)
+            Text("See and erase what Wisp learned under Learned data. Password fields, private mode and apps you exclude are never learned from. Audio is never kept on disk.", style = MaterialTheme.typography.bodyMedium)
         }
-        Text("Wisp ${BuildConfig.VERSION_NAME}. Free software under the GPL-3.0. Speech by sherpa-onnx; the word list comes from the AOSP keyboard dictionaries. See THIRD_PARTY.md.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Wisp ${BuildConfig.VERSION_NAME} (Groq-lite edition). Free software under the GPL-3.0. Word lists from AOSP keyboard dictionaries. See THIRD_PARTY.md.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

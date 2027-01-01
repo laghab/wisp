@@ -109,7 +109,7 @@ class KeySound(context: android.content.Context) {
     private fun instrument(m: String, midi: Int, volume: Int): ShortArray {
         val bells = m == "bells"
         val f = 440f * 2f.pow((midi + (if (bells) 12 else 0) - 69) / 12f)
-        val n = (RATE * if (bells) 1.4f else 0.9f).toInt()
+        val n = (RATE * if (bells) 0.8f else 0.55f).toInt()
         // kalimba: a metal tine, nearly a pure tone with a faint high ring; bells: a music box comb, brighter and longer
         val (ratios, amps, taus) = if (bells) Triple(floatArrayOf(1f, 3f, 5.9f), floatArrayOf(1f, .35f, .12f), floatArrayOf(.9f, .45f, .2f))
         else Triple(floatArrayOf(1f, 2f, 5.4f), floatArrayOf(1f, .12f, .18f), floatArrayOf(.55f, .3f, .05f))

@@ -64,8 +64,8 @@ fun LookScreen(modifier: Modifier = Modifier) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columns = maxOf(2, (maxWidth / 150.dp).toInt())
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (row in Themes.all(context, style.wantsDark(context)).chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (t in row) ThemeCard(t, selected = t.id == style.activeTheme, favorite = t.id in style.favorites, Modifier.weight(1f),
+                    for (row in Themes.all(context, style.wantsDark(context)).chunked(columns)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (t in row) ThemeCard(t, selected = t.id == style.activeTheme, favorite = t.id in style.favorites, Modifier.weight(1f).fillMaxHeight(),
                             onFavorite = { edit { s -> val f = if (t.id in s.favorites) s.favorites - t.id else s.favorites + t.id; s.copy(favorites = f, shuffle = if (f.size < 2) "off" else s.shuffle) } }) { edit { it.copy(theme = t.id, shuffle = "off") } }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -111,14 +111,41 @@ fun LookScreen(modifier: Modifier = Modifier) {
 /** A theme's real look (see [ThemeThumbnail]), with the name under it and a ring when it is the one in use. */
 @Composable
 private fun ThemeCard(t: Theme, selected: Boolean, favorite: Boolean, modifier: Modifier = Modifier, onFavorite: () -> Unit, onClick: () -> Unit) {
-    Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.75f)
+                .clip(RoundedCornerShape(12.dp))
+                .border(
+                    if (selected) 2.5.dp else 1.dp,
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    RoundedCornerShape(12.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
             ThemeThumbnail(t.id, t.dark)
             // The heart marks a favourite (the themes shuffle picks from).
-            Text(if (favorite) "♥" else "♡", color = if (favorite) Color(0xFFFF5C7A) else Color.White, style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x66000000), RoundedCornerShape(50)).clickable(onClickLabel = if (favorite) "Remove from favourites" else "Add to favourites", onClick = onFavorite).padding(horizontal = 8.dp, vertical = 2.dp))
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x73000000))
+                    .clickable(onClickLabel = if (favorite) "Remove from favourites" else "Add to favourites", onClick = onFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (favorite) "♥" else "♡", color = if (favorite) Color(0xFFFF5C7A) else Color.White, style = MaterialTheme.typography.labelLarge)
+            }
         }
-        Text(t.name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            t.name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+        )
     }
 }
 

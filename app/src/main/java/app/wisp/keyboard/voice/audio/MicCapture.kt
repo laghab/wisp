@@ -7,8 +7,8 @@ import android.media.MediaRecorder
 import android.os.Process
 import android.util.Log
 import app.wisp.keyboard.BuildConfig
-import app.wisp.keyboard.voice.ipc.VoiceProtocol.FRAME
-import app.wisp.keyboard.voice.ipc.VoiceProtocol.SAMPLE_RATE
+import app.wisp.keyboard.voice.VoiceController.Companion.FRAME
+import app.wisp.keyboard.voice.VoiceController.Companion.SAMPLE_RATE
 import java.io.File
 import kotlin.math.log10
 import kotlin.math.sqrt

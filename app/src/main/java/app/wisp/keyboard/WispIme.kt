@@ -181,7 +181,12 @@ class WispIme : InputMethodService() {
 
         // Voice typing lives in the toolbar strip (SuggestionBarView.setVoice), so it has no panel and the keys never change size.
         Probe.mark("p_panels")
-        voice = VoiceController(this, onChange = ::updateVoiceBar, onResult = { text -> controller.onDictation(text); updateVoiceBar() })
+        voice = VoiceController(
+            this,
+            onChange = ::updateVoiceBar,
+            onResult = { text -> controller.onDictation(text); updateVoiceBar() },
+            activePackage = { currentInputEditorInfo?.packageName },
+        )
         Probe.mark("p_voice")
         val stack = app.wisp.keyboard.kbd.PanelStack(this, k)
         panelStack = stack
@@ -639,8 +644,11 @@ class WispIme : InputMethodService() {
     /** The toolbar strip shows the live transcript while the microphone is open (or why it could not start). */
     private fun updateVoiceBar() {
         val vc = voice ?: return
-        val warming = vc.phase == VoiceController.Phase.WARMING
-        val message = vc.failure?.message ?: if (vc.phase == VoiceController.Phase.FINISHING) "Finishing…" else if (warming && vc.partial.isBlank()) "Warming up… you can start talking" else null
+        val message = vc.failure?.message ?: when (vc.phase) {
+            VoiceController.Phase.FINISHING -> vc.partial.ifBlank { "Finishing…" }
+            VoiceController.Phase.LISTENING -> "Listening… tap mic to finish"
+            else -> null
+        }
         bar?.setVoice(vc.isActive, vc.partial, message)
         host?.keepScreenOn = vc.isActive
     }

@@ -2,12 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Network use is limited to the Downloads feature (the :net module), off until the user turns it on, and never used while typing or dictating. -->
+    <!-- Network use is for Groq dictation and optional Rewrite (both using the user's own API keys). Typing stays 100% on-device. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Asked for only when the mic key is first used. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -52,33 +48,11 @@
             android:process=":settings"
             android:exported="false" />
 
-        <!-- The speech engine runs in its own process so the model's memory is returned when it exits. -->
-        <service
-            android:name=".voice.ipc.VoiceService"
-            android:process=":voice"
-            android:exported="false" />
-
         <!-- Library start-up hooks (emoji font preloading, lifecycle and profile installers) that no part of Wisp needs: they only cost start time and memory in the keyboard's process. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             tools:node="remove" />
-
-        <!-- Keeps the settings process alive while a download runs; stops itself when nothing is downloading. -->
-        <service
-            android:name=".downloads.DownloadService"
-            android:process=":settings"
-            android:foregroundServiceType="dataSync"
-            android:exported="false" />
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.updates"
-            android:process=":settings"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
-        </provider>
 
         <service
             android:name=".WispIme"
