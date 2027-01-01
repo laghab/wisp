@@ -13,8 +13,20 @@ android {
         applicationId = "app.wisp.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.1.0"
+        versionCode = 13
+        versionName = "2.1.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("WISP_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("WISP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("WISP_KEY_ALIAS")
+                keyPassword = System.getenv("WISP_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -22,8 +34,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Personal build: signed with the debug key so it always installs.
-            signingConfig = signingConfigs.getByName("debug")
+            val ksPath = System.getenv("WISP_KEYSTORE_PATH")
+            signingConfig = if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             applicationIdSuffix = ".debug"

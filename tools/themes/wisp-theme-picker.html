@@ -84,8 +84,18 @@ const CATS = ['All','Existing','New','Sci-Fi','Anime','Dev','Gaming','Aesthetic'
 let cat = 'All', preview = 'dark', query = '';
 
 // Default: keep all 30 existing themes, check none of the 50 new until user picks (or restores from localStorage)
-let kept = new Set(JSON.parse(localStorage.getItem(STORE) || 'null') || THEMES.filter(t => t.origin === 'existing').map(t => t.id));
-function save() { localStorage.setItem(STORE, JSON.stringify([...kept])); }
+function loadKept() {
+  try {
+    const raw = window.localStorage && localStorage.getItem(STORE);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed)) return new Set(parsed);
+  } catch (_) {}
+  return new Set(THEMES.filter(t => t.origin === 'existing').map(t => t.id));
+}
+let kept = loadKept();
+function save() {
+  try { if (window.localStorage) localStorage.setItem(STORE, JSON.stringify([...kept])); } catch (_) {}
+}
 
 const rows = [
   ['q','w','e','r','t','y','u','i','o','p'],
