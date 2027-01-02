@@ -137,7 +137,7 @@ class VoiceController(
         val whisperModel = GroqSettings.whisperModel(context)
         val llmModel = GroqSettings.llmModel(context)
         val language = GroqSettings.language(context)
-        val whisperPrompt = GroqSettings.whisperPrompt(context)
+        val whisperPrompt = GroqSettings.effectiveWhisperPrompt(context)
         val token = ++requestToken
 
         phase = Phase.FINISHING

@@ -1,0 +1,19 @@
+{
+ "id": "eva-01",
+ "name": "Evangelion \u00b7 Unit-01",
+ "dark": true,
+ "board": "#110d17",
+ "key": "#1a1424",
+ "mod": "#15101d",
+ "accent": "#6ab57e",
+ "fg": "#ece8f2",
+ "modFg": "#a68bb5",
+ "accentFg": "#08170d",
+ "stripFg": "#ece8f2",
+ "sep": "rgba(106,181,126,0.18)",
+ "radius": 5,
+ "font": "space_grotesk",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/eva-01.webp"
+}

@@ -1,0 +1,19 @@
+{
+ "id": "lelouch",
+ "name": "Lelouch \u00b7 Britannia",
+ "dark": true,
+ "board": "#120c19",
+ "key": "#1c1426",
+ "mod": "#171020",
+ "accent": "#d4b24c",
+ "fg": "#f0ecf7",
+ "modFg": "#a191bd",
+ "accentFg": "#141002",
+ "stripFg": "#f0ecf7",
+ "sep": "rgba(212,178,76,0.18)",
+ "radius": 8,
+ "font": "eb_garamond",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/lelouch.webp"
+}

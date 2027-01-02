@@ -1,0 +1,19 @@
+{
+ "id": "gargantua-10deg",
+ "name": "Black Hole \u00b7 Gargantua",
+ "dark": true,
+ "board": "#0c0c0e",
+ "key": "#121214",
+ "mod": "#0e0e10",
+ "accent": "#d99b4e",
+ "fg": "#f2e7d3",
+ "modFg": "#9e8a6b",
+ "accentFg": "#120b02",
+ "stripFg": "#f2e7d3",
+ "sep": "rgba(217,155,78,0.18)",
+ "radius": 8,
+ "font": "space_grotesk",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/gargantua-10deg.webp"
+}

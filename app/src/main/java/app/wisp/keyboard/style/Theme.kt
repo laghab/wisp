@@ -78,6 +78,8 @@ data class Theme(
     val tilt: Boolean = false,
     /** The space bar's animated art, where the theme has one. */
     val art: Art? = null,
+    /** Optional asset path to a static WebP ribbon rendered inside the space bar (e.g. `"art_webp/frieren-a.webp"`). */
+    val webpArt: String? = null,
     /** A picture drawn over the whole keyboard ("petals": Sakura Storm's branch and falling blossom). */
     val fx: String? = null,
 ) {
@@ -145,6 +147,7 @@ object ThemeParser {
             textShadow = o.optJSONObject("textShadow")?.let { shadow(it, "textShadow") },
             tilt = o.optBoolean("tilt", false),
             fx = o.optString("fx").ifEmpty { null },
+            webpArt = o.optString("webpArt").ifEmpty { null },
             art = o.optJSONObject("art")?.let { a -> Art(a.getString("id"), if (a.has("bg")) fill(a.get("bg"), "art.bg") else null, a.getJSONArray("colors").let { c -> IntArray(c.length()) { i -> color(c.getString(i), "art.colors") } }) },
         )
     }

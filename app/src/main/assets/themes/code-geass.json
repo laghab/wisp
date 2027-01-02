@@ -1,0 +1,19 @@
+{
+ "id": "code-geass",
+ "name": "Code Geass \u00b7 Zero",
+ "dark": true,
+ "board": "#0d090c",
+ "key": "#171015",
+ "mod": "#120c10",
+ "accent": "#c94158",
+ "fg": "#f2e8dc",
+ "modFg": "#b39b78",
+ "accentFg": "#fff5f7",
+ "stripFg": "#f2e8dc",
+ "sep": "rgba(201,65,88,0.18)",
+ "radius": 6,
+ "font": "eb_garamond",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/code-geass.webp"
+}

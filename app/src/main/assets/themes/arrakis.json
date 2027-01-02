@@ -1,0 +1,19 @@
+{
+ "id": "arrakis",
+ "name": "Dune \u00b7 Arrakis",
+ "dark": true,
+ "board": "#17120d",
+ "key": "#211a13",
+ "mod": "#1c150f",
+ "accent": "#6bb4d6",
+ "fg": "#efe4d2",
+ "modFg": "#a8947b",
+ "accentFg": "#09161f",
+ "stripFg": "#efe4d2",
+ "sep": "rgba(107,180,214,0.18)",
+ "radius": 7,
+ "font": "eb_garamond",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/arrakis.webp"
+}

@@ -1,0 +1,19 @@
+{
+ "id": "starfleet",
+ "name": "Starfleet Bridge",
+ "dark": true,
+ "board": "#0f1319",
+ "key": "#151a22",
+ "mod": "#11161d",
+ "accent": "#7bb4e0",
+ "fg": "#e6eef7",
+ "modFg": "#7e94ad",
+ "accentFg": "#091420",
+ "stripFg": "#e6eef7",
+ "sep": "rgba(123,180,224,0.18)",
+ "radius": 8,
+ "font": "inter",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/starfleet.webp"
+}

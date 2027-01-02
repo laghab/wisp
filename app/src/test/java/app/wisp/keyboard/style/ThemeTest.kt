@@ -19,12 +19,13 @@ class ThemeTest {
             setOf(
                 "wisp", "modern", "material", "glass", "moon", "terminal", "brutalist", "cyberpunk",
                 "doom",
+                "frieren-a", "frieren-b", "atomic-a", "shadow-garden", "lcars", "starfleet", "bazinga", "gargantua-10deg", "code-geass", "lelouch", "eva-01", "arrakis",
                 "catppuccin", "tokyo-night", "dracula", "nord", "gruvbox", "rose-pine", "kanagawa", "everforest", "one-dark", "solarized", "github-dim", "amber-crt",
                 "dandelion", "sakura", "factory", "dragon", "fire-dragon", "cosmo-deep", "dust-glitter", "forest", "ocean", "mountains", "cat", "dog", "sun", "lanterns", "sunflowers", "lotus"
             ),
             themes.map { it.id }.toSet(),
         )
-        assertEquals(30, themes.map { it.id }.toSet().size)
+        assertEquals(49, themes.map { it.id }.toSet().size)
     }
 
     @Test fun oneThemeCanHaveALightAndADarkLook() {

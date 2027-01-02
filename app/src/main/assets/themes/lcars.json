@@ -1,0 +1,19 @@
+{
+ "id": "lcars",
+ "name": "Star Trek \u00b7 LCARS",
+ "dark": true,
+ "board": "#121316",
+ "key": "#1b1c20",
+ "mod": "#23242b",
+ "accent": "#e3a65d",
+ "fg": "#ede6d8",
+ "modFg": "#b8a9c9",
+ "accentFg": "#141008",
+ "stripFg": "#ede6d8",
+ "sep": "rgba(227,166,93,0.18)",
+ "radius": 10,
+ "font": "inter",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/lcars.webp"
+}

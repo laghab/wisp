@@ -1,0 +1,19 @@
+{
+ "id": "frieren-a",
+ "name": "Frieren \u00b7 Flowers",
+ "dark": true,
+ "board": "#131820",
+ "key": "#1c222d",
+ "mod": "#171c25",
+ "accent": "#8fc9e0",
+ "fg": "#e5ecf4",
+ "modFg": "#8695aa",
+ "accentFg": "#0c1720",
+ "stripFg": "#e5ecf4",
+ "sep": "rgba(143,201,224,0.18)",
+ "radius": 8,
+ "font": "eb_garamond",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/frieren-a.webp"
+}

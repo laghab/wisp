@@ -1,0 +1,19 @@
+{
+ "id": "atomic-a",
+ "name": "I Am Atomic",
+ "dark": true,
+ "board": "#0f0f13",
+ "key": "#16161b",
+ "mod": "#121216",
+ "accent": "#8e7cc3",
+ "fg": "#e8e5f0",
+ "modFg": "#857da0",
+ "accentFg": "#0e0c14",
+ "stripFg": "#e8e5f0",
+ "sep": "rgba(142,124,195,0.18)",
+ "radius": 7,
+ "font": "space_grotesk",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/atomic-a.webp"
+}

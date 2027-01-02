@@ -22,6 +22,7 @@ object Themes {
         val order = listOf(
             "wisp", "modern", "material", "glass", "moon", "terminal", "brutalist", "cyberpunk",
             "doom",
+            "frieren-a", "frieren-b", "atomic-a", "shadow-garden", "lcars", "starfleet", "bazinga", "gargantua-10deg", "code-geass", "lelouch", "eva-01", "arrakis",
             "catppuccin", "tokyo-night", "dracula", "nord", "gruvbox", "rose-pine", "kanagawa", "everforest", "one-dark", "solarized", "github-dim", "amber-crt",
             "dandelion", "sakura", "factory", "dragon", "fire-dragon", "cosmo-deep", "dust-glitter", "forest", "ocean", "mountains", "cat", "dog", "sun", "lanterns", "sunflowers", "lotus"
         )

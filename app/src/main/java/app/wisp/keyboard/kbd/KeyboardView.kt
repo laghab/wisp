@@ -131,6 +131,10 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
     private var art: app.wisp.keyboard.style.SvgArt? = null
     private var artFor: Theme? = null
     private var artSince = 0L
+    private var webpArtBitmap: android.graphics.Bitmap? = null
+    private var webpArtFor: String? = null
+    private val webpArtSrc = android.graphics.Rect()
+    private val webpArtPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val artRect = RectF()
     private val artClip = android.graphics.Path()
     private val artTick = Runnable { artRect.let { invalidate(it.left.toInt() - 1, it.top.toInt() - 1, it.right.toInt() + 1, it.bottom.toInt() + 1) } }
@@ -139,6 +143,24 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
     private fun currentArt(): app.wisp.keyboard.style.SvgArt? {
         if (artFor !== theme) { artFor = theme; art = if (theme.art != null) app.wisp.keyboard.style.SvgArt.load(context, theme.id, theme.dark) else null; artSince = SystemClock.uptimeMillis() }
         return if (artMode == "off") null else art
+    }
+
+    private fun currentWebpArt(): android.graphics.Bitmap? {
+        val path = theme.webpArt ?: run { clearWebpArt(); return null }
+        if (webpArtFor != path) {
+            clearWebpArt()
+            webpArtFor = path
+            webpArtBitmap = runCatching {
+                context.assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+        return if (artMode == "off") null else webpArtBitmap
+    }
+
+    private fun clearWebpArt() {
+        webpArtBitmap?.let { if (!it.isRecycled) it.recycle() }
+        webpArtBitmap = null
+        webpArtFor = null
     }
 
     private val QUIET_ART = setOf("sakura", "dandelion", "moon", "angel", "swan", "cosmo-deep", "dust-glitter", "forest", "ocean", "mountains", "cat", "dog", "sun", "lanterns", "sunflowers", "lotus")
@@ -235,7 +257,7 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
     }
 
     /** Frees everything for a view that was never attached (an off-screen render for a thumbnail). */
-    fun dispose() { removeCallbacks(artTick); removeCallbacks(fxTick); release(); renderer.release() }
+    fun dispose() { removeCallbacks(artTick); removeCallbacks(fxTick); clearWebpArt(); release(); renderer.release() }
 
     /** Stops any touch in progress and frees the Rust layout. */
     private fun release() {
@@ -315,6 +337,7 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
     /** Switches skin: caches are rebuilt on the next draw, and label paints take the theme's font and spacing. */
     fun setTheme(t: Theme) {
         if (t == theme) return
+        if (t.webpArt != webpArtFor) clearWebpArt()
         theme = t
         renderer.release(); renderer = ThemeRenderer(t, density)
         val face = ThemeFonts.typeface(context, t.font, t.weight)
@@ -368,8 +391,13 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
                 }
             }
             val ink = if (lit || role == ThemeRenderer.Role.ACCENT) theme.accentFg else if (role == ThemeRenderer.Role.MOD) theme.modFg else theme.fg
-            val picture = if (l.codes[i] == KeyCodes.SPACE) currentArt() else null
-            if (picture != null) drawArt(canvas, picture, l, i, lit, now) else drawKeyFace(canvas, l, i, ink)
+            val isSpace = l.codes[i] == KeyCodes.SPACE
+            val webp = if (isSpace) currentWebpArt() else null
+            if (webp != null) drawWebpArt(canvas, webp, l, i, lit)
+            else {
+                val picture = if (isSpace) currentArt() else null
+                if (picture != null) drawArt(canvas, picture, l, i, lit, now) else drawKeyFace(canvas, l, i, ink)
+            }
             if (tilted) canvas.restore()
         }
         if (fading) postInvalidateOnAnimation()
@@ -398,6 +426,33 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
         if (fx.animated && artMode != "still" && android.animation.ValueAnimator.areAnimatorsEnabled() && isShown) postDelayed(fxTick, 66)
     }
 
+    private fun drawWebpArt(c: Canvas, bmp: android.graphics.Bitmap, l: CompiledLayout, i: Int, lit: Boolean) {
+        if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return
+        val o = i * 4
+        artRect.set(l.rects[o], l.rects[o + 1], l.rects[o + 2], l.rects[o + 3])
+        renderer.keyShape(artClip, artRect.left, artRect.top, artRect.right, artRect.bottom)
+        c.save(); c.clipPath(artClip)
+        val dstW = artRect.width(); val dstH = artRect.height()
+        if (dstW > 0f && dstH > 0f) {
+            val srcAspect = bmp.width.toFloat() / bmp.height.toFloat()
+            val dstAspect = dstW / dstH
+            if (srcAspect > dstAspect) {
+                val cropW = (bmp.height * dstAspect).toInt().coerceIn(1, bmp.width)
+                val left = (bmp.width - cropW) / 2
+                webpArtSrc.set(left, 0, left + cropW, bmp.height)
+            } else {
+                val cropH = (bmp.width / dstAspect).toInt().coerceIn(1, bmp.height)
+                val top = (bmp.height - cropH) / 2
+                webpArtSrc.set(0, top, bmp.width, top + cropH)
+            }
+            c.drawBitmap(bmp, webpArtSrc, artRect, webpArtPaint)
+        }
+        if (lit) { bitmapPaint.alpha = 70; bitmapPaint.color = theme.accent.base(); c.drawRect(artRect, bitmapPaint); bitmapPaint.alpha = 255; bitmapPaint.color = 0xFFFFFFFF.toInt() }
+        c.restore()
+        renderer.drawBorder(c, artRect.left, artRect.top, artRect.right, artRect.bottom)
+        drawSpaceArtLabel(c)
+    }
+
     private fun drawArt(c: Canvas, picture: app.wisp.keyboard.style.SvgArt, l: CompiledLayout, i: Int, lit: Boolean, now: Long) {
         val o = i * 4
         artRect.set(l.rects[o], l.rects[o + 1], l.rects[o + 2], l.rects[o + 3])
@@ -408,6 +463,11 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
         if (lit) { bitmapPaint.alpha = 70; bitmapPaint.color = theme.accent.base(); c.drawRect(artRect, bitmapPaint); bitmapPaint.alpha = 255 }
         c.restore()
         renderer.drawBorder(c, artRect.left, artRect.top, artRect.right, artRect.bottom)        // the picture covered the key's border: put it back
+        drawSpaceArtLabel(c)
+        if (picture.animated && artMode != "still" && android.animation.ValueAnimator.areAnimatorsEnabled() && isShown) postDelayed(artTick, if (artMode == "subtle") 66L else 33L)
+    }
+
+    private fun drawSpaceArtLabel(c: Canvas) {
         // The language is still named, small, in the bottom-left corner (LEFT-aligned so it never overflows outside the key!).
         if (languageName.isNotEmpty()) {
             val prevAlign = smallText.textAlign
@@ -417,7 +477,6 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
             c.drawText(languageNow.ifEmpty { languageName }, artRect.left + insetL, artRect.bottom - 6f * density, smallText)
             smallText.textAlign = prevAlign; smallText.alpha = 255; smallText.textSize = minOf(theme.size, 15f) * density
         }
-        if (picture.animated && artMode != "still" && android.animation.ValueAnimator.areAnimatorsEnabled() && isShown) postDelayed(artTick, if (artMode == "subtle") 66L else 33L)
     }
 
     private fun setThemePaints() {
@@ -636,7 +695,7 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
         }
     }
 
-    override fun onDetachedFromWindow() { removeCallbacks(artTick); removeCallbacks(fxTick); release(); renderer.release(); keySound.release(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { removeCallbacks(artTick); removeCallbacks(fxTick); clearWebpArt(); release(); renderer.release(); keySound.release(); super.onDetachedFromWindow() }
 
     private fun blend(a: Int, b: Int, t: Float): Int {
         val u = 1f - t

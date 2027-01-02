@@ -1,0 +1,19 @@
+{
+ "id": "frieren-b",
+ "name": "Frieren \u00b7 Zoltraak",
+ "dark": true,
+ "board": "#0f131b",
+ "key": "#141923",
+ "mod": "#11161f",
+ "accent": "#9bd8f0",
+ "fg": "#e4edf7",
+ "modFg": "#7e93ad",
+ "accentFg": "#0a1722",
+ "stripFg": "#e4edf7",
+ "sep": "rgba(155,216,240,0.18)",
+ "radius": 8,
+ "font": "eb_garamond",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/frieren-b.webp"
+}

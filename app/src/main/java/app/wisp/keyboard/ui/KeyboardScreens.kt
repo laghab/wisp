@@ -29,7 +29,10 @@ import androidx.compose.ui.draw.clip
 import app.wisp.keyboard.style.KeyboardStyle
 import app.wisp.keyboard.style.PhotoBackground
 import app.wisp.keyboard.style.Theme
+import app.wisp.keyboard.style.ThemeGroups
+import app.wisp.keyboard.style.ThemePickerEntry
 import app.wisp.keyboard.style.Themes
+import androidx.compose.material3.AlertDialog
 
 /** The style being edited. Every change is saved at once and shown in the preview at once. */
 @Composable
@@ -61,15 +64,53 @@ fun LookScreen(modifier: Modifier = Modifier) {
             ChoiceRow("Keyboard colours", listOf("system" to "System", "light" to "Light", "dark" to "Dark"), style.colors) { v -> edit { it.copy(colors = v) } }
             Text("Themes that come with both a light and a dark look switch between them here; the other themes keep their one look.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Equal-width columns that fill the card, as many as fit at about 150 dp each.
+            var openGroup by remember { mutableStateOf<ThemePickerEntry?>(null) }
+            val entries = ThemeGroups.entries(Themes.all(context, style.wantsDark(context)), style.activeTheme)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columns = maxOf(2, (maxWidth / 150.dp).toInt())
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (row in Themes.all(context, style.wantsDark(context)).chunked(columns)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (t in row) ThemeCard(t, selected = t.id == style.activeTheme, favorite = t.id in style.favorites, Modifier.weight(1f).fillMaxHeight(),
-                            onFavorite = { edit { s -> val f = if (t.id in s.favorites) s.favorites - t.id else s.favorites + t.id; s.copy(favorites = f, shuffle = if (f.size < 2) "off" else s.shuffle) } }) { edit { it.copy(theme = t.id, shuffle = "off") } }
+                    for (row in entries.chunked(columns)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (entry in row) {
+                            val selected = entry.members.any { it.id == style.activeTheme }
+                            val favorite = entry.members.any { it.id in style.favorites }
+                            val label = if (entry.isGrouped && selected) {
+                                "${entry.name} · ${ThemeGroups.variantLabel(style.activeTheme) ?: entry.primary.name}"
+                            } else {
+                                entry.name
+                            }
+                            val badge = if (entry.isGrouped) "${entry.members.size} looks" else null
+                            ThemeCard(
+                                t = entry.primary,
+                                label = label,
+                                badge = badge,
+                                selected = selected,
+                                favorite = favorite,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                onFavorite = {
+                                    edit { s ->
+                                        val targetId = entry.primary.id
+                                        val f = if (favorite) s.favorites - entry.members.map { it.id }.toSet() else s.favorites + targetId
+                                        s.copy(favorites = f, shuffle = if (f.size < 2) "off" else s.shuffle)
+                                    }
+                                },
+                            ) {
+                                if (entry.isGrouped) openGroup = entry else edit { it.copy(theme = entry.primary.id, shuffle = "off") }
+                            }
+                        }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            }
+            openGroup?.let { group ->
+                ThemeVariantDialog(
+                    entry = group,
+                    activeThemeId = style.activeTheme,
+                    onPick = { chosen ->
+                        edit { it.copy(theme = chosen.id, shuffle = "off") }
+                        openGroup = null
+                    },
+                    onDismiss = { openGroup = null },
+                )
             }
             ChoiceRow("Shuffle my favourites", listOf("off" to "Off", "daily" to "Every day", "weekly" to "Every week"), style.shuffle) { v -> edit { it.copy(shuffle = if (style.favorites.size < 2) "off" else v) } }
             Text(
@@ -110,7 +151,16 @@ fun LookScreen(modifier: Modifier = Modifier) {
 
 /** A theme's real look (see [ThemeThumbnail]), with the name under it and a ring when it is the one in use. */
 @Composable
-private fun ThemeCard(t: Theme, selected: Boolean, favorite: Boolean, modifier: Modifier = Modifier, onFavorite: () -> Unit, onClick: () -> Unit) {
+private fun ThemeCard(
+    t: Theme,
+    label: String = t.name,
+    badge: String? = null,
+    selected: Boolean,
+    favorite: Boolean,
+    modifier: Modifier = Modifier,
+    onFavorite: () -> Unit,
+    onClick: () -> Unit,
+) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
@@ -125,6 +175,19 @@ private fun ThemeCard(t: Theme, selected: Boolean, favorite: Boolean, modifier: 
             contentAlignment = Alignment.Center,
         ) {
             ThemeThumbnail(t.id, t.dark)
+            if (badge != null) {
+                Text(
+                    badge,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x99000000))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+            }
             // The heart marks a favourite (the themes shuffle picks from).
             Box(
                 Modifier
@@ -140,13 +203,66 @@ private fun ThemeCard(t: Theme, selected: Boolean, favorite: Boolean, modifier: 
             }
         }
         Text(
-            t.name,
+            label,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
         )
     }
+}
+
+@Composable
+private fun ThemeVariantDialog(
+    entry: ThemePickerEntry,
+    activeThemeId: String,
+    onPick: (Theme) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(entry.name) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (member in entry.members) {
+                    val isCurrent = member.id == activeThemeId
+                    val variantName = ThemeGroups.variantLabel(member.id) ?: member.name
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                if (isCurrent) 2.dp else 1.dp,
+                                if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable { onPick(member) }
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .width(92.dp)
+                                .aspectRatio(1.75f)
+                                .clip(RoundedCornerShape(8.dp)),
+                        ) {
+                            ThemeThumbnail(member.id, member.dark)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(variantName, style = MaterialTheme.typography.titleSmall)
+                            if (isCurrent) {
+                                Text("Active", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+    )
 }
 
 @Composable

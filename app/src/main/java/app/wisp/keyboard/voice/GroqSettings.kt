@@ -3,6 +3,7 @@ package app.wisp.keyboard.voice
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import app.wisp.keyboard.personal.PersonalDictionary
 import app.wisp.keyboard.settings.WispSettings
 import app.wisp.net.GroqClient
 import java.io.File
@@ -114,6 +115,41 @@ object GroqSettings {
     fun whisperPrompt(context: Context) =
         WispSettings.get(context).getString("groq_whisper_prompt")?.takeIf { it.isNotBlank() } ?: DEFAULT_WHISPER_PROMPT
 
+    /**
+     * Returns [whisperPrompt] plus up to [MAX_PERSONAL_PROMPT_CHARS] chars of promoted
+     * [PersonalDictionary] words (most-used first, deduplicated case-insensitively).
+     * Kept separate from [whisperPrompt] so the editable Settings field never bakes
+     * dynamically appended dictionary words into saved preferences.
+     */
+    fun effectiveWhisperPrompt(context: Context): String {
+        val base = whisperPrompt(context)
+        val personal = runCatching {
+            val dir = File(context.applicationContext.filesDir, "personal")
+            val files = dir.listFiles { f -> f.isFile && f.extension == "tsv" } ?: return@runCatching ""
+            val existing = base.lowercase()
+            val seen = HashSet<String>()
+            val dict = PersonalDictionary()
+            val words = files.flatMap { f ->
+                runCatching {
+                    dict.load(f)
+                    dict.entries().filter { it.promoted }
+                }.getOrDefault(emptyList())
+            }.sortedByDescending { it.uses }
+            val out = StringBuilder()
+            for (info in words) {
+                val w = info.word.trim()
+                val key = w.lowercase()
+                if (w.isEmpty() || !seen.add(key) || existing.contains(key)) continue
+                val sepLen = if (out.isEmpty()) 0 else 2
+                if (out.length + sepLen + w.length > MAX_PERSONAL_PROMPT_CHARS) break
+                if (sepLen > 0) out.append(", ")
+                out.append(w)
+            }
+            out.toString()
+        }.getOrDefault("")
+        return if (personal.isEmpty()) base else "$base $personal."
+    }
+
     fun setWhisperPrompt(context: Context, value: String) =
         WispSettings.get(context).putString("groq_whisper_prompt", value.trim().ifEmpty { null })
 
@@ -177,4 +213,5 @@ object GroqSettings {
     private const val ALIAS = "wisp_groq"
     private const val AES = "AES/GCM/NoPadding"
     private const val IV = 12
+    private const val MAX_PERSONAL_PROMPT_CHARS = 300
 }

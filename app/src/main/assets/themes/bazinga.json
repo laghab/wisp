@@ -1,0 +1,19 @@
+{
+ "id": "bazinga",
+ "name": "Big Bang \u00b7 Bazinga",
+ "dark": true,
+ "board": "#14171f",
+ "key": "#1e2330",
+ "mod": "#181c26",
+ "accent": "#c95b4e",
+ "fg": "#efe9da",
+ "modFg": "#8d99b0",
+ "accentFg": "#fff8f5",
+ "stripFg": "#efe9da",
+ "sep": "rgba(201,91,78,0.18)",
+ "radius": 8,
+ "font": "jetbrains_mono",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/bazinga.webp"
+}

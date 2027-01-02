@@ -1,0 +1,19 @@
+{
+ "id": "shadow-garden",
+ "name": "Shadow Garden",
+ "dark": true,
+ "board": "#0d0d11",
+ "key": "#131318",
+ "mod": "#101015",
+ "accent": "#8674bd",
+ "fg": "#eae8f2",
+ "modFg": "#7e7896",
+ "accentFg": "#0d0b14",
+ "stripFg": "#eae8f2",
+ "sep": "rgba(134,116,189,0.18)",
+ "radius": 7,
+ "font": "space_grotesk",
+ "weight": 500,
+ "size": 18,
+ "webpArt": "art_webp/shadow-garden.webp"
+}

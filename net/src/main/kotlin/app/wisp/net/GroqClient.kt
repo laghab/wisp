@@ -13,7 +13,13 @@ import kotlin.math.sqrt
  * Lightweight Groq API client for Whisper transcription + optional LLM transcript cleanup.
  * Mirrors FlowDictate's exact HTTP contract with zero external dependencies.
  */
-class GroqClient(private val userAgent: String = "Wisp/2.0") {
+class GroqClient @JvmOverloads constructor(
+    private val userAgent: String = "Wisp/2.0",
+    private val transcriptionsUrl: String = TRANSCRIPTIONS_URL,
+    private val chatUrl: String = CHAT_URL,
+) {
+    private class HttpStatusException(val code: Int, message: String) : IOException(message)
+
     @Volatile private var activeConn: HttpURLConnection? = null
     @Volatile private var cancelled = false
 
@@ -52,32 +58,50 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
             write("\r\n--$boundary--\r\n".toByteArray())
         }.toByteArray()
 
-        val conn = (URL(TRANSCRIPTIONS_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 25_000
-            requestMethod = "POST"
-            doOutput = true
-            setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            setRequestProperty("Connection", "keep-alive")
-            setRequestProperty("User-Agent", userAgent)
-        }
-        activeConn = conn
-        try {
-            conn.outputStream.use { it.write(body) }
-            val code = conn.responseCode
-            if (code != 200) {
-                val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }
-                throw IOException(describeError(code, errBody))
+        var lastError: IOException? = null
+        for (attempt in 1..MAX_TRANSCRIBE_ATTEMPTS) {
+            if (cancelled) throw CancelledException()
+            val conn = (URL(transcriptionsUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 12_000
+                readTimeout = 25_000
+                requestMethod = "POST"
+                useCaches = false
+                doOutput = true
+                setFixedLengthStreamingMode(body.size)
+                setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                setRequestProperty("Connection", "keep-alive")
+                setRequestProperty("User-Agent", userAgent)
             }
-            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            return json.optString("text", "").trim()
-        } catch (e: IOException) {
-            throw if (cancelled) CancelledException() else e
-        } finally {
-            activeConn = null
-            conn.disconnect()
+            activeConn = conn
+            var keepAliveSafe = false
+            try {
+                conn.outputStream.use { it.write(body) }
+                val code = conn.responseCode
+                if (code != 200) {
+                    val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }
+                    keepAliveSafe = errBody != null
+                    throw HttpStatusException(code, describeError(code, errBody))
+                }
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                keepAliveSafe = true
+                val json = JSONObject(text)
+                return json.optString("text", "").trim()
+            } catch (e: HttpStatusException) {
+                if (cancelled) throw CancelledException()
+                if (e.code !in TRANSIENT_HTTP_CODES || attempt == MAX_TRANSCRIBE_ATTEMPTS) throw e
+                lastError = e
+            } catch (e: IOException) {
+                if (cancelled) throw CancelledException()
+                if (attempt == MAX_TRANSCRIBE_ATTEMPTS) throw e
+                lastError = e
+            } finally {
+                activeConn = null
+                // Avoid disconnect() on clean reads so HttpURLConnection can return the socket to its keep-alive pool.
+                if (!keepAliveSafe || cancelled) conn.disconnect()
+            }
         }
+        throw lastError ?: IOException("Groq transcription failed")
     }
 
     /** Cleans up a raw transcript using Groq chat completions (temperature 0.0). */
@@ -101,25 +125,31 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
             .toString()
             .toByteArray(Charsets.UTF_8)
 
-        val conn = (URL(CHAT_URL).openConnection() as HttpURLConnection).apply {
+        val conn = (URL(chatUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 15_000
             requestMethod = "POST"
+            useCaches = false
             doOutput = true
+            setFixedLengthStreamingMode(payload.size)
             setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Connection", "keep-alive")
             setRequestProperty("User-Agent", userAgent)
         }
         activeConn = conn
+        var keepAliveSafe = false
         try {
             conn.outputStream.use { it.write(payload) }
             val code = conn.responseCode
             if (code != 200) {
                 val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }
+                keepAliveSafe = errBody != null
                 throw IOException(describeError(code, errBody))
             }
-            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            keepAliveSafe = true
+            val json = JSONObject(text)
             var cleaned = json.optJSONArray("choices")
                 ?.optJSONObject(0)
                 ?.optJSONObject("message")
@@ -134,7 +164,7 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
             throw if (cancelled) CancelledException() else e
         } finally {
             activeConn = null
-            conn.disconnect()
+            if (!keepAliveSafe || cancelled) conn.disconnect()
         }
     }
 
@@ -153,6 +183,8 @@ class GroqClient(private val userAgent: String = "Wisp/2.0") {
         const val CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
         const val DEFAULT_WHISPER_MODEL = "whisper-large-v3-turbo"
         const val DEFAULT_LLM_MODEL = "llama-3.1-8b-instant"
+        private const val MAX_TRANSCRIBE_ATTEMPTS = 2
+        private val TRANSIENT_HTTP_CODES = setOf(502, 503, 504)
 
         private val HALLUCINATION_PHRASES = setOf(
             "thank you for watching",
