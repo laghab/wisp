@@ -1,0 +1,18 @@
+{
+ "id": "kanagawa",
+ "name": "Kanagawa",
+ "dark": true,
+ "board": "#16161d",
+ "key": "#1f1f28",
+ "mod": "#1a1a22",
+ "accent": "#7e9cd8",
+ "fg": "#dcd7ba",
+ "modFg": "#9c9680",
+ "accentFg": "#16161d",
+ "stripFg": "#dcd7ba",
+ "sep": "rgba(126,156,216,0.18)",
+ "radius": 7,
+ "font": "eb_garamond",
+ "weight": 500,
+ "size": 21
+}

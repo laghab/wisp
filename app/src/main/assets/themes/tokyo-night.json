@@ -1,0 +1,18 @@
+{
+ "id": "tokyo-night",
+ "name": "Tokyo Night",
+ "dark": true,
+ "board": "#13141c",
+ "key": "#1a1b26",
+ "mod": "#16161e",
+ "accent": "#7aa2f7",
+ "fg": "#c0caf5",
+ "modFg": "#7e88ad",
+ "accentFg": "#15161e",
+ "stripFg": "#c0caf5",
+ "sep": "rgba(122,162,247,0.18)",
+ "radius": 7,
+ "font": "jetbrains_mono",
+ "weight": 500,
+ "size": 18
+}

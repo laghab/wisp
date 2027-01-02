@@ -1,0 +1,42 @@
+{
+ "id": "doom",
+ "name": "DOOM",
+ "dark": true,
+ "board": "#110b0b",
+ "key": "#1c1313",
+ "mod": "#150e0e",
+ "accent": "#d9362b",
+ "fg": "#f0e2d8",
+ "modFg": "#b37c72",
+ "accentFg": "#ffffff",
+ "stripFg": "#f0e2d8",
+ "sep": "rgba(217,54,43,0.28)",
+ "radius": 4,
+ "font": "space_grotesk",
+ "weight": 700,
+ "size": 18,
+ "border": {
+  "width": 1.0,
+  "color": "rgba(217,54,43,0.34)"
+ },
+ "band": {
+  "linear": {
+   "angle": 90.0,
+   "stops": [
+    [
+     0.0,
+     "#7a1410"
+    ],
+    [
+     0.5,
+     "#d9362b"
+    ],
+    [
+     1.0,
+     "#ff7b29"
+    ]
+   ]
+  }
+ },
+ "bandHeight": 2
+}

@@ -1,0 +1,18 @@
+{
+ "id": "everforest",
+ "name": "Everforest",
+ "dark": true,
+ "board": "#1e2326",
+ "key": "#272e33",
+ "mod": "#22282c",
+ "accent": "#a7c080",
+ "fg": "#d3c6aa",
+ "modFg": "#859289",
+ "accentFg": "#1e2326",
+ "stripFg": "#d3c6aa",
+ "sep": "rgba(167,192,128,0.18)",
+ "radius": 8,
+ "font": "inter",
+ "weight": 500,
+ "size": 19
+}

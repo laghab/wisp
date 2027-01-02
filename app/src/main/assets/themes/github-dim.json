@@ -1,0 +1,18 @@
+{
+ "id": "github-dim",
+ "name": "GitHub Dim",
+ "dark": true,
+ "board": "#161b22",
+ "key": "#22272e",
+ "mod": "#1c2128",
+ "accent": "#539bf5",
+ "fg": "#cdd9e5",
+ "modFg": "#768390",
+ "accentFg": "#0d1117",
+ "stripFg": "#cdd9e5",
+ "sep": "rgba(205,217,229,0.14)",
+ "radius": 7,
+ "font": "inter",
+ "weight": 500,
+ "size": 19
+}

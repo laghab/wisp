@@ -408,8 +408,15 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
         if (lit) { bitmapPaint.alpha = 70; bitmapPaint.color = theme.accent.base(); c.drawRect(artRect, bitmapPaint); bitmapPaint.alpha = 255 }
         c.restore()
         renderer.drawBorder(c, artRect.left, artRect.top, artRect.right, artRect.bottom)        // the picture covered the key's border: put it back
-        // The language is still named, small, in the corner.
-        if (languageName.isNotEmpty()) { smallText.color = theme.fg; smallText.alpha = 130; smallText.textSize = 10f * density; c.drawText(languageNow.ifEmpty { languageName }, artRect.left + 6f * density, artRect.bottom - 5f * density, smallText); smallText.alpha = 255; smallText.textSize = minOf(theme.size, 15f) * density }
+        // The language is still named, small, in the bottom-left corner (LEFT-aligned so it never overflows outside the key!).
+        if (languageName.isNotEmpty()) {
+            val prevAlign = smallText.textAlign
+            smallText.textAlign = Paint.Align.LEFT
+            smallText.color = theme.fg; smallText.alpha = 135; smallText.textSize = 10f * density
+            val insetL = maxOf(10f, theme.radius[3] * 0.55f, theme.cut * 0.8f) * density
+            c.drawText(languageNow.ifEmpty { languageName }, artRect.left + insetL, artRect.bottom - 6f * density, smallText)
+            smallText.textAlign = prevAlign; smallText.alpha = 255; smallText.textSize = minOf(theme.size, 15f) * density
+        }
         if (picture.animated && artMode != "still" && android.animation.ValueAnimator.areAnimatorsEnabled() && isShown) postDelayed(artTick, if (artMode == "subtle") 66L else 33L)
     }
 
@@ -453,7 +460,9 @@ class KeyboardView(context: Context, private var spec: LayoutSpec, val palette: 
             val hint = l.popups[i]?.takeIf { it.isNotEmpty() }?.let { String(Character.toChars(it.codePointAt(0))) }
             if (hint != null) {
                 hintText.color = ink; hintText.alpha = 140
-                c.drawText(hint, l.rects[i * 4 + 2] - 5f * density, l.rects[i * 4 + 1] + 12f * density, hintText)
+                val rightInset = maxOf(6f, theme.radius[1] * 0.45f, theme.cut * 0.65f) * density
+                val topInset = maxOf(12f, theme.radius[1] * 0.28f + 9f, theme.cut * 0.45f + 9f) * density
+                c.drawText(hint, l.rects[i * 4 + 2] - rightInset, l.rects[i * 4 + 1] + topInset, hintText)
             }
         }
     }

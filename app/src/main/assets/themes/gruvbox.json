@@ -1,0 +1,35 @@
+{
+ "id": "gruvbox",
+ "name": "Gruvbox",
+ "dark": true,
+ "board": "#1d2021",
+ "key": "#282828",
+ "mod": "#21201f",
+ "accent": "#fe8019",
+ "fg": "#ebdbb2",
+ "modFg": "#a89984",
+ "accentFg": "#1d2021",
+ "stripFg": "#ebdbb2",
+ "sep": "rgba(235,219,178,0.14)",
+ "radius": 6,
+ "font": "jetbrains_mono",
+ "weight": 500,
+ "size": 18,
+ "variants": {
+  "dark": {
+   "dark": true
+  },
+  "light": {
+   "dark": false,
+   "board": "#ebdbb2",
+   "key": "#fbf1c7",
+   "mod": "#f2e5bc",
+   "accent": "#d65d0e",
+   "fg": "#3c3836",
+   "modFg": "#665c54",
+   "accentFg": "#fbf1c7",
+   "stripFg": "#3c3836",
+   "sep": "rgba(60,56,54,0.18)"
+  }
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "id": "solarized",
+ "name": "Solarized",
+ "dark": true,
+ "board": "#002b36",
+ "key": "#073642",
+ "mod": "#042f3a",
+ "accent": "#268bd2",
+ "fg": "#eee8d5",
+ "modFg": "#839496",
+ "accentFg": "#fdf6e3",
+ "stripFg": "#eee8d5",
+ "sep": "rgba(131,148,150,0.2)",
+ "radius": 6,
+ "font": "jetbrains_mono",
+ "weight": 500,
+ "size": 18,
+ "variants": {
+  "dark": {
+   "dark": true
+  },
+  "light": {
+   "dark": false,
+   "board": "#eee8d5",
+   "key": "#fdf6e3",
+   "mod": "#e6dfcb",
+   "accent": "#268bd2",
+   "fg": "#073642",
+   "modFg": "#586e75",
+   "accentFg": "#fdf6e3",
+   "stripFg": "#073642",
+   "sep": "rgba(7,54,66,0.16)"
+  }
+ }
+}

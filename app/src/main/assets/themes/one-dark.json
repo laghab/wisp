@@ -1,0 +1,18 @@
+{
+ "id": "one-dark",
+ "name": "One Dark",
+ "dark": true,
+ "board": "#1c1f24",
+ "key": "#282c34",
+ "mod": "#21252b",
+ "accent": "#61afef",
+ "fg": "#abb2bf",
+ "modFg": "#7f848e",
+ "accentFg": "#181a1f",
+ "stripFg": "#abb2bf",
+ "sep": "rgba(97,175,239,0.16)",
+ "radius": 6,
+ "font": "jetbrains_mono",
+ "weight": 500,
+ "size": 18
+}

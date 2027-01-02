@@ -1,0 +1,35 @@
+{
+ "id": "nord",
+ "name": "Nord",
+ "dark": true,
+ "board": "#242933",
+ "key": "#2e3440",
+ "mod": "#292e39",
+ "accent": "#88c0d0",
+ "fg": "#eceff4",
+ "modFg": "#9aa5b8",
+ "accentFg": "#242933",
+ "stripFg": "#eceff4",
+ "sep": "rgba(136,192,208,0.2)",
+ "radius": 8,
+ "font": "inter",
+ "weight": 500,
+ "size": 19,
+ "variants": {
+  "dark": {
+   "dark": true
+  },
+  "light": {
+   "dark": false,
+   "board": "#d8dee9",
+   "key": "#eceff4",
+   "mod": "#e5e9f0",
+   "accent": "#5e81ac",
+   "fg": "#2e3440",
+   "modFg": "#4c566a",
+   "accentFg": "#eceff4",
+   "stripFg": "#2e3440",
+   "sep": "rgba(46,52,64,0.16)"
+  }
+ }
+}

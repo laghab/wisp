@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Wisp — Four Studies in Restraint</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+  /* Calibrated from awesome-design (linear.app, apple, spacex) + design-taste-frontend:
+     - Matte, non-neon surfaces sampled from material and light
+     - Concentric radii (frame 20px, board pad 10px, keycap 8px)
+     - Physical keycap lip (subtle top rim + grounded bottom shadow), depresses on click
+     - Zero rainbow bands, zero badges, zero uppercase shouting, zero busy wallpaper
+     - One quiet accent + subtle art living strictly inside the spacebar */
+  * { box-sizing:border-box; }
+  body {
+    margin:0; padding:48px 24px 80px;
+    background:#0c0d0f; color:#eceef2;
+    font-family:'Inter',-apple-system,system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:1040px; margin:0 auto; }
+  header { margin-bottom:40px; }
+  h1 { margin:0 0 8px; font-size:24px; font-weight:500; letter-spacing:-.025em; }
+  header p { margin:0; font-size:14px; color:#868b96; line-height:1.5; max-width:560px; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(440px,1fr)); gap:28px; }
+  .study { display:flex; flex-direction:column; gap:12px; }
+  .caption { display:flex; justify-content:space-between; align-items:baseline; padding:0 4px; }
+  .caption b { font-size:14px; font-weight:500; letter-spacing:-.01em; color:#f1f2f5; }
+  .caption span { font-size:12px; color:#747985; }
+
+  .frame { border-radius:20px; padding:10px; }
+  .kb { display:flex; flex-direction:column; gap:6px; }
+  .row { display:flex; gap:5px; }
+  .k {
+    flex:1; height:42px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; font-weight:450;
+    border-radius:8px;
+    cursor:pointer; user-select:none;
+    transition:transform 65ms ease, box-shadow 65ms ease, filter 90ms ease;
+  }
+  .k:hover { filter:brightness(1.09); }
+  .k:active { transform:translateY(1px); box-shadow:0 0 0 rgba(0,0,0,0) !important; }
+  .k.mod { flex:1.35; font-size:13px; }
+  .k.enter { flex:1.6; font-weight:500; }
+  .k.space { flex:4.6; position:relative; overflow:hidden; padding:0; }
+
+  .space-bg { position:absolute; inset:0; background-size:cover; background-position:center; }
+  .space-vignette { position:absolute; inset:0; }
+  .space-fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+
+  @keyframes softDrift {
+    0% { transform:translateY(10px); opacity:0; }
+    35% { opacity:.65; }
+    100% { transform:translateY(-26px); opacity:0; }
+  }
+  @keyframes slowSweep {
+    0% { transform:translateX(-120%); }
+    100% { transform:translateX(280%); }
+  }
+  @keyframes slowBreathe {
+    0%,100% { opacity:.18; }
+    50% { opacity:.52; }
+  }
+  @keyframes gentlePulse {
+    0%,100% { transform:scale(.92); opacity:.45; }
+    50% { transform:scale(1.1); opacity:.95; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Four studies in restraint</h1>
+    <p>Calibrated from your installed <code>design-taste-frontend</code> and <code>awesome-design</code> (Linear, Apple, SpaceX) specs. Matte material palettes, physical keycap elevation, one deliberate accent, and quiet motion restricted solely to the spacebar.</p>
+  </header>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const ROWS = [
+  ['q','w','e','r','t','y','u','i','o','p'],
+  ['a','s','d','f','g','h','j','k','l'],
+  ['⇧','z','x','c','v','b','n','m','⌫'],
+  ['123',',','space','.','↵']
+];
+
+const STUDIES = [
+  {
+    name: 'Frieren',
+    note: 'cool slate · moonlit silver · one cyan note',
+    font: "'Newsreader', serif",
+    board: '#13171e',
+    frameBorder: '1px solid rgba(255,255,255,0.06)',
+    key: '#1c222d', keyLip: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 1.5px 0 rgba(0,0,0,0.45)',
+    mod: '#171c25', modFg: '#8391a6',
+    fg: '#e4ebf4',
+    acc: '#8fc9e0', accFg: '#0e1720',
+    art: 'previews-stylized/frieren.jpg', pos: 'center 72%', artOpacity: .62,
+    vignette: 'linear-gradient(90deg,#1c222d 0%,rgba(28,34,45,.18) 24%,rgba(28,34,45,.18) 76%,#1c222d 100%)',
+    fx: `<circle cx="72" cy="34" r="1.1" fill="#d9f0fa" style="animation:softDrift 5.4s linear infinite"/>
+         <circle cx="134" cy="36" r="1.0" fill="#a8d8eb" style="animation:softDrift 6.2s -2.4s linear infinite"/>
+         <circle cx="192" cy="35" r="0.9" fill="#eef7fc" style="animation:softDrift 5.8s -4.1s linear infinite"/>`
+  },
+  {
+    name: 'I Am Atomic',
+    note: 'matte obsidian · graphite · muted iris',
+    font: "'Space Grotesk', sans-serif",
+    board: '#0d0d10',
+    frameBorder: '1px solid rgba(255,255,255,0.05)',
+    key: '#16161b', keyLip: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 1.5px 0 rgba(0,0,0,0.55)',
+    mod: '#121216', modFg: '#7e7894',
+    fg: '#e6e4ee',
+    acc: '#8e7cc3', accFg: '#0f0d14',
+    art: 'previews-stylized/atomic.jpg', pos: 'center 50%', artOpacity: .52,
+    vignette: 'linear-gradient(90deg,#16161b 0%,rgba(22,22,27,.15) 26%,rgba(22,22,27,.15) 74%,#16161b 100%)',
+    fx: `<circle cx="120" cy="21" r="12" fill="#a994df" style="animation:slowBreathe 3.8s ease-in-out infinite"/>`
+  },
+  {
+    name: 'LCARS',
+    note: 'charcoal instrument · warm ochre · pill geometry',
+    font: "'Inter', sans-serif",
+    board: '#111113',
+    frameBorder: '1px solid rgba(255,255,255,0.06)',
+    key: '#1b1c20', keyLip: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 1.5px 0 rgba(0,0,0,0.48)',
+    mod: '#23242b', modFg: '#b8a9c9',
+    fg: '#ede6d8',
+    acc: '#e3a65d', accFg: '#141008',
+    radius: 10,
+    art: 'previews-stylized/lcars.jpg', pos: 'center 50%', artOpacity: .55,
+    vignette: 'linear-gradient(90deg,#1b1c20 0%,rgba(27,28,32,.18) 20%,rgba(27,28,32,.18) 80%,#1b1c20 100%)',
+    fx: `<rect x="0" y="0" width="38" height="42" fill="rgba(227,166,93,.14)" style="animation:slowSweep 5.2s ease-in-out infinite"/>`
+  },
+  {
+    name: 'Bazinga',
+    note: 'warm ink navy · chalk keys · brick-red accent',
+    font: "'JetBrains Mono', monospace",
+    board: '#14171f',
+    frameBorder: '1px solid rgba(255,255,255,0.06)',
+    key: '#1e2330', keyLip: 'inset 0 1px 0 rgba(255,255,255,0.07), 0 1.5px 0 rgba(0,0,0,0.44)',
+    mod: '#181c26', modFg: '#8d99b0',
+    fg: '#efe9da',
+    acc: '#c95b4e', accFg: '#fff8f5',
+    art: 'previews-stylized/bazinga.jpg', pos: 'center 50%', artOpacity: .56,
+    vignette: 'linear-gradient(90deg,#1e2330 0%,rgba(30,35,48,.18) 24%,rgba(30,35,48,.18) 76%,#1e2330 100%)',
+    fx: `<circle cx="120" cy="21" r="2.2" fill="#e5c76b" style="transform-origin:120px 21px;animation:gentlePulse 3.2s ease-in-out infinite"/>`
+  }
+];
+
+document.getElementById('grid').innerHTML = STUDIES.map(s => {
+  const rad = s.radius ?? 8;
+  const rowsHtml = ROWS.map(r => `<div class="row">${r.map(ch => {
+    const isM = ch==='⇧'||ch==='⌫'||ch==='123'||ch===','||ch==='.';
+    const isS = ch==='space', isE = ch==='↵';
+    const bg = isE ? s.acc : isM ? s.mod : s.key;
+    const fg = isE ? s.accFg : isM ? s.modFg : s.fg;
+    const st = `background:${bg};color:${fg};box-shadow:${s.keyLip};border-radius:${rad}px;font-family:${s.font};`;
+    if (isS) {
+      return `<div class="k space" style="${st}">
+        <div class="space-bg" style="background-image:url('${s.art}');background-position:${s.pos};opacity:${s.artOpacity}"></div>
+        <div class="space-vignette" style="background:${s.vignette}"></div>
+        <svg class="space-fx" viewBox="0 0 240 42" preserveAspectRatio="xMidYMid slice">${s.fx}</svg>
+      </div>`;
+    }
+    return `<div class="k ${isE?'enter':isM?'mod':''}" style="${st}">${ch}</div>`;
+  }).join('')}</div>`).join('');
+  return `<div class="study">
+    <div class="caption"><b>${s.name}</b><span>${s.note}</span></div>
+    <div class="frame" style="background:${s.board};border:${s.frameBorder}">
+      <div class="kb">${rowsHtml}</div>
+    </div>
+  </div>`;
+}).join('');
+</script>
+</body>
+</html>

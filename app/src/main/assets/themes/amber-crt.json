@@ -1,0 +1,18 @@
+{
+ "id": "amber-crt",
+ "name": "Amber CRT",
+ "dark": true,
+ "board": "#0d0904",
+ "key": "#171107",
+ "mod": "#110c05",
+ "accent": "#e8a33a",
+ "fg": "#ffd080",
+ "modFg": "#a87930",
+ "accentFg": "#0d0904",
+ "stripFg": "#ffd080",
+ "sep": "rgba(232,163,58,0.2)",
+ "radius": 4,
+ "font": "vt323",
+ "weight": 400,
+ "size": 22
+}

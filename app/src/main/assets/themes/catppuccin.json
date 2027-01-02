@@ -1,0 +1,35 @@
+{
+ "id": "catppuccin",
+ "name": "Catppuccin",
+ "dark": true,
+ "board": "#161621",
+ "key": "#1e1e2e",
+ "mod": "#181825",
+ "accent": "#cba6f7",
+ "fg": "#cdd6f4",
+ "modFg": "#a6adc8",
+ "accentFg": "#11111b",
+ "stripFg": "#cdd6f4",
+ "sep": "rgba(203,166,247,0.18)",
+ "radius": 8,
+ "font": "jetbrains_mono",
+ "weight": 500,
+ "size": 18,
+ "variants": {
+  "dark": {
+   "dark": true
+  },
+  "light": {
+   "dark": false,
+   "board": "#e6e9ef",
+   "key": "#eff1f5",
+   "mod": "#dce0e8",
+   "accent": "#8839ef",
+   "fg": "#4c4f69",
+   "modFg": "#6c6f85",
+   "accentFg": "#ffffff",
+   "stripFg": "#4c4f69",
+   "sep": "rgba(76,79,105,0.18)"
+  }
+ }
+}

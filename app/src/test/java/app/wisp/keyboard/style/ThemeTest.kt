@@ -16,8 +16,12 @@ class ThemeTest {
 
     @Test fun allBuiltInThemesParse() {
         assertEquals(
-            setOf("wisp", "moon", "dandelion", "sakura", "factory", "cyberpunk", "terminal", "y2k", "material", "glass", "modern", "retro", "brutalist", "comic", "manga",
-                "angel", "swan", "dragon", "fire-dragon", "cosmo-deep", "dust-glitter", "forest", "ocean", "mountains", "cat", "dog", "sun", "lanterns", "sunflowers", "lotus"),
+            setOf(
+                "wisp", "modern", "material", "glass", "moon", "terminal", "brutalist", "cyberpunk",
+                "doom",
+                "catppuccin", "tokyo-night", "dracula", "nord", "gruvbox", "rose-pine", "kanagawa", "everforest", "one-dark", "solarized", "github-dim", "amber-crt",
+                "dandelion", "sakura", "factory", "dragon", "fire-dragon", "cosmo-deep", "dust-glitter", "forest", "ocean", "mountains", "cat", "dog", "sun", "lanterns", "sunflowers", "lotus"
+            ),
             themes.map { it.id }.toSet(),
         )
         assertEquals(30, themes.map { it.id }.toSet().size)

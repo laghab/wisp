@@ -1,0 +1,18 @@
+{
+ "id": "dracula",
+ "name": "Dracula",
+ "dark": true,
+ "board": "#1a1b24",
+ "key": "#282a36",
+ "mod": "#1e1f29",
+ "accent": "#bd93f9",
+ "fg": "#f8f8f2",
+ "modFg": "#a8aac4",
+ "accentFg": "#1e1f29",
+ "stripFg": "#f8f8f2",
+ "sep": "rgba(189,147,249,0.2)",
+ "radius": 7,
+ "font": "jetbrains_mono",
+ "weight": 500,
+ "size": 18
+}

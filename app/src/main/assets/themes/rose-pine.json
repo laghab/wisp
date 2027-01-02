@@ -1,0 +1,35 @@
+{
+ "id": "rose-pine",
+ "name": "Ros\u00e9 Pine",
+ "dark": true,
+ "board": "#191724",
+ "key": "#26233a",
+ "mod": "#1f1d2e",
+ "accent": "#ebbcba",
+ "fg": "#e0def4",
+ "modFg": "#908caa",
+ "accentFg": "#191724",
+ "stripFg": "#e0def4",
+ "sep": "rgba(235,188,186,0.18)",
+ "radius": 9,
+ "font": "inter",
+ "weight": 500,
+ "size": 19,
+ "variants": {
+  "dark": {
+   "dark": true
+  },
+  "light": {
+   "dark": false,
+   "board": "#f2e9e1",
+   "key": "#faf4ed",
+   "mod": "#eee5dc",
+   "accent": "#d7827e",
+   "fg": "#575279",
+   "modFg": "#797593",
+   "accentFg": "#faf4ed",
+   "stripFg": "#575279",
+   "sep": "rgba(87,82,121,0.16)"
+  }
+ }
+}
